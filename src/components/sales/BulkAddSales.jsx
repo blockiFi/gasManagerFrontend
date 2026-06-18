@@ -21,6 +21,7 @@ import { useSelector } from "react-redux";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { addSalesRecord, analyseImage } from "@/lib/request";
+import useUnit from "@/hooks/useUnit";
 
 const rowKey = () =>
   typeof crypto !== "undefined" && crypto.randomUUID
@@ -104,6 +105,7 @@ function statusBadge(status) {
 
 // eslint-disable-next-line react/prop-types -- API payload `{ success, data }` from parent
 export default function BulkAddSales({ dispensers = {} }) {
+  const { label } = useUnit();
   const navigate = useNavigate();
   const location = useLocation();
   const token = useSelector((state) => state.authentication.token);
@@ -436,14 +438,14 @@ export default function BulkAddSales({ dispensers = {} }) {
       if (r.status === "saved") continue;
       if (Number(r.closing_kg) <= 0 || Number(r.closing_sales) <= 0) {
         toast.error(
-          `Row ${i + 1}: closing kg and closing sales must be greater than 0.`
+          `Row ${i + 1}: closing ${label} and closing sales must be greater than 0.`
         );
         return false;
       }
       if (i === 0 && !hasOpeningSales) {
         if (Number(r.opening_kg) <= 0 || Number(r.opening_sales) <= 0) {
           toast.error(
-            `Row ${i + 1}: opening kg and opening sales are required (first sale for this dispenser).`
+            `Row ${i + 1}: opening ${label} and opening sales are required (first sale for this dispenser).`
           );
           return false;
         }
@@ -707,7 +709,7 @@ export default function BulkAddSales({ dispensers = {} }) {
                   ) : null}
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1">
-                      <Label className="text-xs text-slate-600">Opening kg</Label>
+                      <Label className="text-xs text-slate-600">Opening {label}</Label>
                       <Input
                         type="number"
                         step="0.0001"
@@ -763,7 +765,7 @@ export default function BulkAddSales({ dispensers = {} }) {
                 </div>
                 {row.closingOcrFailed && !row.closingSourceFile && !locked ? (
                   <p className="text-xs text-amber-800">
-                    AI could not read this image. Upload a new closing image or enter kg and amount manually.
+                    AI could not read this image. Upload a new closing image or enter {label} and amount manually.
                   </p>
                 ) : null}
                 <Input
@@ -788,7 +790,7 @@ export default function BulkAddSales({ dispensers = {} }) {
                 ) : null}
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <Label className="text-xs text-slate-600">Closing kg</Label>
+                    <Label className="text-xs text-slate-600">Closing {label}</Label>
                     <Input
                       type="number"
                       step="0.0001"

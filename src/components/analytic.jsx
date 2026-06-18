@@ -6,13 +6,14 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { useSelector } from "react-redux"
 import { Flame, TrendingUp, Scale } from "lucide-react"
 import { toast } from "react-toastify"
-import { projectedValues } from "@/lib/utils"
+import { buildAnalyticsProjectionRows } from "@/lib/analyticsForecast"
+import useUnit from "@/hooks/useUnit"
 
-const METRIC_OPTIONS = [
+const buildMetricOptions = (unitLabel) => [
   { id: "sales", label: "Sales", icon: TrendingUp },
-  { id: "kg", label: "Kg", icon: Scale },
+  { id: "kg", label: unitLabel, icon: Scale },
   { id: "profit", label: "Profit", icon: TrendingUp },
-  { id: "excess_kg", label: "Excess kg", icon: Flame },
+  { id: "excess_kg", label: `Excess ${unitLabel}`, icon: Flame },
   { id: "excess_profit", label: "Excess profit", icon: TrendingUp },
   { id: "total_profit", label: "Total profit", icon: TrendingUp },
 ]
@@ -24,13 +25,13 @@ function capitalizeTf(tf) {
   return tf.charAt(0).toUpperCase() + tf.slice(1).toLowerCase()
 }
 
-function metricLabel(display) {
+function metricLabel(display, unitLabel) {
   const map = {
     sales: "Sales amount",
-    kg: "Sales volume (kg)",
+    kg: `Sales volume (${unitLabel})`,
     profit: "Profit",
-    excess_kg: "Excess kg",
-    excess_profit: "Profit from excess kg",
+    excess_kg: `Excess ${unitLabel}`,
+    excess_profit: `Profit from excess ${unitLabel}`,
     total_profit: "Total profit",
   }
   return map[display] ?? "Sales amount"
@@ -55,6 +56,8 @@ function kpiHighlightKey(display) {
 const Analytic = ({ locations }) => {
   const business = useSelector((state) => state.authentication.business)
   const token = useSelector((state) => state.authentication.token)
+  const { label } = useUnit()
+  const metricOptions = useMemo(() => buildMetricOptions(label), [label])
 
   const [display, setDisplay] = useState("sales")
   const [timeframe, setTimeframe] = useState("weekly")
@@ -64,54 +67,7 @@ const Analytic = ({ locations }) => {
   )
 
   const processRecord = useCallback(
-    (data) => {
-      if (!data || data.length === 0) return []
-      if (data.length === 1) {
-        return [
-          {
-            ...data[0],
-            connection: null,
-            projected_ExcessKgProfit: null,
-            projected_profit: null,
-            projected_totalExcessKg: null,
-            projected_totalProfit: null,
-            projected_totalSalesAmount: null,
-            projected_totalSalesKg: null,
-          },
-        ]
-      }
-      const TempData = [...data]
-      const lastItem = TempData.pop()
-      const projectedSales = projectedValues(TempData, {
-        timeframe,
-        periodsToUse: 12,
-      })
-
-      const newData = TempData.map((row) => ({
-        ...row,
-        connection: null,
-        projected_ExcessKgProfit: null,
-        projected_profit: null,
-        projected_totalExcessKg: null,
-        projected_totalProfit: null,
-        projected_totalSalesAmount: null,
-        projected_totalSalesKg: null,
-      }))
-
-      const proj = projectedSales?.projections
-      const newLast = {
-        ...lastItem,
-        connection: null,
-        projected_ExcessKgProfit: proj?.ExcessKgProfit ?? null,
-        projected_profit: proj?.profit ?? null,
-        projected_totalExcessKg: proj?.totalExcessKg ?? null,
-        projected_totalProfit: proj?.totalProfit ?? null,
-        projected_totalSalesAmount: proj?.totalSalesAmount ?? null,
-        projected_totalSalesKg: proj?.totalSalesKg ?? null,
-      }
-      newData.push(newLast)
-      return newData
-    },
+    (data) => buildAnalyticsProjectionRows(data, { timeframe }),
     [timeframe],
   )
 
@@ -186,7 +142,7 @@ const Analytic = ({ locations }) => {
           itemDate.getFullYear() !== now.getFullYear() || itemDate.getMonth() !== now.getMonth()
         )
       })
-      projectedValues(filteredData, { timeframe, periodsToUse: 12 })
+      buildAnalyticsProjectionRows(filteredData, { timeframe })
     }
   }
 
@@ -222,8 +178,8 @@ const Analytic = ({ locations }) => {
             stroke="#db2777"
             y1Key="totalSalesKg"
             projected="projected_totalSalesKg"
-            toolTipTitle="Kg: "
-            name="Sales (kg)"
+            toolTipTitle={`${label}: `}
+            name={`Sales (${label})`}
           />
         )
       case "profit":
@@ -243,8 +199,8 @@ const Analytic = ({ locations }) => {
             {...common}
             y1Key="totalExcessKg"
             projected="projected_totalExcessKg"
-            toolTipTitle="Excess kg: "
-            name="Excess kg"
+            toolTipTitle={`Excess ${label}: `}
+            name={`Excess ${label}`}
           />
         )
       case "excess_profit":
@@ -278,7 +234,7 @@ const Analytic = ({ locations }) => {
           />
         )
     }
-  }, [display, salesDataState])
+  }, [display, salesDataState, label])
 
   if (!activeLocation) {
     return null
@@ -335,16 +291,20 @@ const Analytic = ({ locations }) => {
         </div>
       </div>
 
-      <ObtionSelector value={display} handleChange={handleDisplayChange} options={METRIC_OPTIONS} />
+      <ObtionSelector value={display} handleChange={handleDisplayChange} options={metricOptions} />
 
-      <AnalyticsKpiStrip data={salesDataState} activeMetric={kpiHighlightKey(display)} />
+      <AnalyticsKpiStrip
+        data={salesDataState}
+        activeMetric={kpiHighlightKey(display)}
+        timeframe={timeframe}
+      />
 
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-4">
-          <h2 className="text-lg font-semibold text-slate-900">{metricLabel(display)}</h2>
+          <h2 className="text-lg font-semibold text-slate-900">{metricLabel(display, label)}</h2>
           <p className="mt-1 text-sm text-slate-500">
-            {activeLocation.name} · {capitalizeTf(timeframe)} view · Dashed connector and point show
-            projection
+            {activeLocation.name} · {capitalizeTf(timeframe)} view · Dotted line shows period-end
+            completion and next-period forecast
           </p>
         </div>
         <div className="h-[380px] w-full">{chartBlock}</div>

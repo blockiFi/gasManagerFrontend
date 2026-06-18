@@ -35,8 +35,11 @@ function fieldBlock(label, hint, error, children) {
   )
 }
 
+import useUnit from "@/hooks/useUnit"
+
 // eslint-disable-next-line react/prop-types -- API payload `{ success, data }` from parent
 const AddSales = ({ dispensers = {} }) => {
+  const { label } = useUnit()
   const navigate = useNavigate()
   const location = useLocation()
   const token = useSelector((state) => state.authentication.token)
@@ -174,7 +177,7 @@ const AddSales = ({ dispensers = {} }) => {
             />
           )}
           {fieldBlock(
-            "Opening kg",
+            `Opening ${label}`,
             null,
             errors.opening_kg?.type === "required" ? "Required" : null,
             <Input
@@ -186,7 +189,7 @@ const AddSales = ({ dispensers = {} }) => {
             />
           )}
           {fieldBlock(
-            "Closing kg",
+            `Closing ${label}`,
             null,
             errors.closing_kg?.type === "required" ? "Required" : null,
             <Input

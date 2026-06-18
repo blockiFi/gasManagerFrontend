@@ -1,13 +1,14 @@
 import AddDispenserForBusiness from "@/components/dispenser/AddDispenserForBusiness"
+import AddTankForBusiness from "@/components/dispenser/AddTankForBusiness"
 import Can from "@/components/Auth/Can"
-import Dispenser from "@/components/dispenser/Dispenser"
+import TankStation from "@/components/dispenser/TankStation"
 import LocationDispenser from "@/components/dispenser/LocationDispenser"
 import { isDispenserActive } from "@/components/dispenser/DispenserActiveButtons"
 import DispenserTable from "@/components/table/DispenserTable"
 import { Button } from "@/components/ui/button"
 import { getAllBusinessDispensers } from "@/lib/request"
 import { CAPABILITIES } from "@/lib/permissions"
-import { getDispenserFillPercent } from "@/lib/dispenserLevel"
+import { getDispenserFillPercent, getTankInventoryFromDispenser, groupStationsByTank } from "@/lib/dispenserLevel"
 import { setActiveMenu } from "@/store/MenuSlice"
 import {
   AlertTriangle,
@@ -58,10 +59,12 @@ function summarizeSite(location, dispensers) {
   let levelSum = 0
   let lowCount = 0
 
+  const seenTanks = new Set()
+
   for (const d of activeDispensers) {
-    const cap = Number(d.capacity) || 0
-    const lvl = Number(d.current_level) || 0
-    if (cap > 0) {
+    const { tankId, capacity: cap, currentLevel: lvl } = getTankInventoryFromDispenser(d)
+    if (cap > 0 && !seenTanks.has(tankId)) {
+      seenTanks.add(tankId)
       capacitySum += cap
       levelSum += lvl
       if (getDispenserFillPercent(cap, lvl) < 30) lowCount += 1
@@ -171,10 +174,12 @@ const Dispensers = () => {
     let levelSum = 0
     let lowCount = 0
 
+    const seenTanks = new Set()
+
     for (const d of dispenserList.filter(isDispenserActive)) {
-      const cap = Number(d.capacity) || 0
-      const lvl = Number(d.current_level) || 0
-      if (cap > 0) {
+      const { tankId, capacity: cap, currentLevel: lvl } = getTankInventoryFromDispenser(d)
+      if (cap > 0 && !seenTanks.has(tankId)) {
+        seenTanks.add(tankId)
         capacitySum += cap
         levelSum += lvl
         if (getDispenserFillPercent(cap, lvl) < 30) lowCount += 1
@@ -227,11 +232,18 @@ const Dispensers = () => {
           </div>
           {locationList.length > 0 ? (
             <Can capability={CAPABILITIES.DISPENSER_MANAGE}>
-              <AddDispenserForBusiness
-                business_id={business.id}
-                locations={locationList}
-                onSuccess={refreshDispensers}
-              />
+              <div className="flex flex-wrap gap-2">
+                <AddTankForBusiness
+                  business_id={business.id}
+                  locations={locationList}
+                  onSuccess={refreshDispensers}
+                />
+                <AddDispenserForBusiness
+                  business_id={business.id}
+                  locations={locationList}
+                  onSuccess={refreshDispensers}
+                />
+              </div>
             </Can>
           ) : null}
         </div>
@@ -354,12 +366,20 @@ const Dispensers = () => {
                       </div>
                     </div>
                     <Can capability={CAPABILITIES.DISPENSER_MANAGE}>
-                      <AddDispenserForBusiness
-                        business_id={business.id}
-                        locations={locationList}
-                        defaultLocationId={selectedSite.location.id}
-                        onSuccess={refreshDispensers}
-                      />
+                      <div className="flex flex-wrap gap-2">
+                        <AddTankForBusiness
+                          business_id={business.id}
+                          locations={locationList}
+                          defaultLocationId={selectedSite.location.id}
+                          onSuccess={refreshDispensers}
+                        />
+                        <AddDispenserForBusiness
+                          business_id={business.id}
+                          locations={locationList}
+                          defaultLocationId={selectedSite.location.id}
+                          onSuccess={refreshDispensers}
+                        />
+                      </div>
                     </Can>
                   </div>
 
@@ -417,9 +437,16 @@ const Dispensers = () => {
                       </p>
                     </div>
                   ) : viewMode === "cards" ? (
-                    <div className="grid gap-4 xl:grid-cols-2">
-                      {selectedSite.dispensers.map((dispenser) => (
-                        <Dispenser key={dispenser.id} dispenser={dispenser} />
+                    <div className="flex flex-col gap-6">
+                      {groupStationsByTank(
+                        selectedSite.dispensers.filter(isDispenserActive),
+                        []
+                      ).map(({ tank, dispensers: stationDispensers }) => (
+                        <TankStation
+                          key={tank.id}
+                          tank={tank}
+                          dispensers={stationDispensers}
+                        />
                       ))}
                     </div>
                   ) : (

@@ -26,6 +26,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useDispatch, useSelector } from "react-redux"
 import { useLoaderData, useLocation } from "react-router-dom"
+import useUnit from "@/hooks/useUnit"
 
 const STATUS_TABS = [
   { id: "all", label: "All" },
@@ -110,6 +111,7 @@ const DetailRow = ({ icon: Icon, label, value }) => (
 )
 
 const Suppliers = () => {
+  const { label } = useUnit()
   const business = useSelector((state) => state.authentication.business)
   const token = useSelector((state) => state.authentication.token)
   const { suppliers: suppliersResult, supplies: suppliesResult } = useLoaderData()
@@ -256,7 +258,7 @@ const Suppliers = () => {
               accent="indigo"
             />
             <StatCard
-              label="Total supplied (kg)"
+              label={`Total supplied (${label})`}
               value={formatCurrency(totals.totalKg)}
               hint="Across all recorded supplies"
               icon={Scale}
@@ -340,7 +342,7 @@ const Suppliers = () => {
                         </span>
                         <span className="text-slate-300">·</span>
                         <span className="text-slate-500">
-                          Total kg{" "}
+                          Total {label}{" "}
                           <span className="font-semibold tabular-nums text-slate-900">
                             {formatCurrency(selectedRow.totalKg)}
                           </span>
@@ -356,7 +358,7 @@ const Suppliers = () => {
                           <>
                             <span className="text-slate-300">·</span>
                             <span className="text-slate-500">
-                              Avg ₦/kg{" "}
+                              Avg ₦/{label}{" "}
                               <span className="font-semibold tabular-nums text-slate-900">
                                 ₦{formatCurrency(avgCostPerKg)}
                               </span>

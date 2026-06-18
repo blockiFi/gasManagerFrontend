@@ -1,6 +1,7 @@
 import store from '../store/index';
 import axios from './axios';
-import { setToken, setUser ,setUserBusiness, setSubscription, setPermissions } from '@/store/AuthenticationSlice';
+import { setToken, setUser ,setUserBusiness, setSubscription, setPermissions, setUnit } from '@/store/AuthenticationSlice';
+import { normalizeUnit } from '@/lib/unit';
 
 export const LoadSettingsData = async () => {
    await AuthenticateUser();
@@ -98,15 +99,16 @@ export const LoadSalesData = async (id) => {
     const state = store.getState();
     const token = state.authentication.token || getToken()
     const businessId = state.authentication.business.id
-    const [[sales, dispensers], salesData, locationOverview] = await Promise.all([
+    const [[sales, dispensers, tanks], salesData, locationOverview] = await Promise.all([
       Promise.all([
         getLocationSales(token, businessId, id),
         getLocationDispensers(token, businessId, id),
+        getLocationTanks(token, businessId, id),
       ]),
       getSalesByGroup(token, businessId, id, "weekly"),
       getLocationSalesBreakdown(token, businessId, id),
     ])
-    return { sales, dispensers, salesData, locationOverview }
+    return { sales, dispensers, tanks, salesData, locationOverview }
 }
 export const subscriptionHasAccess = (subscription) => subscription?.has_access === true
 
@@ -130,6 +132,19 @@ export const loadPermissionsIntoStore = async (token, businessId) => {
   return null
 }
 
+export const loadUnitIntoStore = async (token, businessId) => {
+  if (!businessId) return 'kg'
+  const res = await getBusinessSettings(token, businessId)
+  if (res.success && Array.isArray(res.data)) {
+    const row = res.data.find((s) => s.name === 'unit_of_measure')
+    const value = normalizeUnit(row?.value?.value ?? row?.default ?? 'kg')
+    store.dispatch(setUnit(value))
+    return value
+  }
+  store.dispatch(setUnit('kg'))
+  return 'kg'
+}
+
 export const AuthenticateUser = async () => {
     
     const state = store.getState();
@@ -148,6 +163,7 @@ export const AuthenticateUser = async () => {
             await Promise.all([
               loadSubscriptionIntoStore(token, userBusiness.data?.id),
               loadPermissionsIntoStore(token, userBusiness.data?.id),
+              loadUnitIntoStore(token, userBusiness.data?.id),
             ]);
             return true;
         }
@@ -158,6 +174,7 @@ export const AuthenticateUser = async () => {
         await Promise.all([
           loadSubscriptionIntoStore(token, state.authentication.business.id),
           loadPermissionsIntoStore(token, state.authentication.business.id),
+          loadUnitIntoStore(token, state.authentication.business.id),
         ]);
     }
 
@@ -649,6 +666,43 @@ export const getAllBusinessDispensers = async (token) => {
        return { success : false,
         error: "User Have no Busines"}
     }
+}
+
+export const getLocationTanks = async (token, business_id, locationID) => {
+  try {
+    const response = await axios.post(
+      "api/business/location/tanks",
+      { business_id, location_id: locationID },
+      { headers: { Authorization: `Bearer ${token}` } }
+    )
+    if (response.status === 200) {
+      return { success: true, data: response.data.data }
+    }
+    return { success: false, data: [], error: "Could not load tanks." }
+  } catch (error) {
+    return {
+      success: false,
+      data: [],
+      error: error.response?.data?.errors?.[0] ?? "Could not load tanks.",
+    }
+  }
+}
+
+export const addTank = async (token, payload) => {
+  try {
+    const response = await axios.post("api/business/add_tank", payload, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    if (response.status === 200) {
+      return { success: true, data: response.data.data }
+    }
+    return { success: false, error: "Could not add tank." }
+  } catch (error) {
+    return {
+      success: false,
+      error: error.response?.data?.errors?.[0] ?? "Could not add tank.",
+    }
+  }
 }
 
 export const getSalesReceipt = async (token , salesID , businessID , LocationID) => {

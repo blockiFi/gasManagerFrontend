@@ -15,9 +15,11 @@ import { useCallback, useEffect, useState } from "react"
 import { Loader2 } from "lucide-react"
 import { useSelector } from "react-redux"
 import { getLocationDispensers, transferSupply } from "@/lib/request"
+import useUnit from "@/hooks/useUnit"
 
 /* eslint-disable react/prop-types */
 const TransferSupply = ({ supply, onSuccess }) => {
+  const { label } = useUnit()
   const token = useSelector((state) => state.authentication.token)
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -71,7 +73,7 @@ const TransferSupply = ({ supply, onSuccess }) => {
   const handleTransfer = async () => {
     const qty = Math.round(Number(quantity))
     if (!Number.isFinite(qty) || qty < 1) {
-      setError("Enter a valid quantity (at least 1 kg).")
+      setError(`Enter a valid quantity (at least 1 ${label}).`)
       return
     }
     if (qty > maxAvailable) {
@@ -117,7 +119,7 @@ const TransferSupply = ({ supply, onSuccess }) => {
         <DialogHeader>
           <DialogTitle>Transfer gas to another tank</DialogTitle>
           <DialogDescription>
-            Move up to {maxAvailable} kg from this supply to another dispenser at the same location. Cost is
+            Move up to {maxAvailable} {label} from this supply to another dispenser at the same location. Cost is
             pro-rated; the source supply closes if you transfer all remaining stock.
           </DialogDescription>
         </DialogHeader>
@@ -156,7 +158,7 @@ const TransferSupply = ({ supply, onSuccess }) => {
                   </div>
                 )}
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="transfer-qty">Quantity (kg)</Label>
+                  <Label htmlFor="transfer-qty">Quantity ({label})</Label>
                   <Input
                     id="transfer-qty"
                     type="number"

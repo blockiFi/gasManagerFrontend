@@ -1,83 +1,73 @@
 import BarChartView from "@/components/charts/BarChartView"
-import DoubleLineChart from "@/components/charts/DoubleLineChart"
-import AddDispenser from "@/components/dispenser/AddDispenser"
-import Can from "@/components/Auth/Can"
-import Dispenser from "@/components/dispenser/Dispenser"
-import HeaderCard from "@/components/HeaderCard"
+import TankStation from "@/components/dispenser/TankStation"
+import LocationHeader from "@/components/location/LocationHeader"
 import LocationKPIs from "@/components/location/LocationKPIs"
+import MetricCard from "@/components/location/MetricCard"
+import SalesPerformanceCard from "@/components/location/SalesPerformanceCard"
 import DataTable from "@/components/table/DataTable"
-import { Switch } from "@/components/ui/switch"
-import { getSalesByGroup } from "@/lib/request"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CAPABILITIES } from "@/lib/permissions"
+import { groupStationsByTank } from "@/lib/dispenserLevel"
+import { computeLocationMetrics, monthLabel, sumSalesByDate } from "@/lib/locationMetrics"
 import usePermissions from "@/hooks/usePermissions"
-import { ChevronRight, MapPin } from "lucide-react"
-import { useState } from "react"
+import useUnit from "@/hooks/useUnit"
+import { formatCurrency } from "@/lib/utils"
+import {
+  BarChart3,
+  ChevronRight,
+  Droplets,
+  LayoutGrid,
+  MapPin,
+  Receipt,
+  Scale,
+  TrendingUp,
+  Wallet,
+} from "lucide-react"
+import { useMemo } from "react"
 import { useSelector } from "react-redux"
-import { Link, useLoaderData, useParams } from "react-router-dom"
-import { toast } from "react-toastify"
+import { Link, useLoaderData } from "react-router-dom"
+
+const TANK_SNAPSHOT_LIMIT = 2
 
 const Location = () => {
-  const { id } = useParams()
   const business = useSelector((state) => state.authentication.business)
-  const token = useSelector((state) => state.authentication.token)
-  const { sales, dispensers, salesData, locationOverview } = useLoaderData()
+  const { sales, dispensers, tanks, salesData, locationOverview } = useLoaderData()
   const { can } = usePermissions()
-  const showLocationMetrics = can(CAPABILITIES.VIEW_ANALYTICS)
-  const [salesDataState, setSalesDataState] = useState(salesData.data)
-  const [showAmount, setShowAmount] = useState(true)
-  const [isKg, setIsKg] = useState(false)
-  const [activeTab, setActiveTab] = useState("Weekly")
+  const { label } = useUnit()
+  const showAnalytics = can(CAPABILITIES.VIEW_ANALYTICS)
 
-  const tabs = ["Weekly", "Monthly", "Quarterly", "Yearly"]
-
-  const handleChange = async (parameter) => {
-    const responce = await getSalesByGroup(token, business.id, id, parameter)
-    if (responce.success) {
-      toast.success(`${parameter} Sales Data loaded Succesfully`)
-      setSalesDataState(responce.data)
-    } else {
-      toast.error(`error loading ${parameter} sales Data`)
-    }
-  }
-
-  const summedData = sales.data.reduce((acc, current) => {
-    const date = current.sales_date
-    if (!acc[date]) {
-      acc[date] = {
-        sales_date: date,
-        total_amount: 0,
-      }
-    }
-    acc[date].total_amount += parseFloat(current.amount)
-    return acc
-  }, {})
-
-  const result = Object.values(summedData)
   const locationName = sales.location.name
+  const salesRows = sales.data ?? []
 
   const activeDispensers =
     dispensers.success && Array.isArray(dispensers.data)
       ? [...dispensers.data]
-          .filter((d) => d.active !== 0)
-          .sort((a, b) => b.current_level - a.current_level)
+          .filter((d) => d.active !== 0 && d.active !== "0")
+          .sort((a, b) => Number(b.current_level) - Number(a.current_level))
       : []
 
-  const dispensersBlock = (
-    <>
-      <div className="flex items-end justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight text-slate-900">Dispensers</h2>
-          <p className="mt-1 text-sm text-slate-500">Live tank snapshots</p>
-        </div>
-      </div>
-      {activeDispensers.length > 0 ? (
-        activeDispensers.map((dispenser) => <Dispenser dispenser={dispenser} key={dispenser.id} />)
-      ) : (
-        <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/80 px-4 py-10 text-center text-sm text-slate-500">
-          No active dispensers for this location.
-        </div>
-      )}
-    </>
+  const locationTanks = tanks?.success && Array.isArray(tanks.data) ? tanks.data : []
+
+  const tankStations = useMemo(
+    () => groupStationsByTank(activeDispensers, locationTanks),
+    [activeDispensers, locationTanks]
+  )
+
+  const metrics = useMemo(
+    () => computeLocationMetrics({ salesRows, dispensers, locationOverview }),
+    [salesRows, dispensers, locationOverview]
+  )
+
+  const last7Days = useMemo(() => sumSalesByDate(salesRows).slice(-7), [salesRows])
+  const tankSnapshot = tankStations.slice(0, TANK_SNAPSHOT_LIMIT)
+  const hasMoreTanks = tankStations.length > TANK_SNAPSHOT_LIMIT
+
+  const tanksEmptyState = (
+    <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/80 px-4 py-14 text-center">
+      <Droplets className="mx-auto h-8 w-8 text-slate-300" aria-hidden />
+      <p className="mt-3 text-sm font-medium text-slate-700">No tanks at this location</p>
+      <p className="mt-1 text-sm text-slate-500">Add a tank to start tracking inventory and pumps.</p>
+    </div>
   )
 
   return (
@@ -93,117 +83,182 @@ const Location = () => {
         </span>
       </nav>
 
-      <HeaderCard name={locationName} address={sales.location.address}>
-        <Can capability={CAPABILITIES.DISPENSER_MANAGE}>
-          <AddDispenser business_id={business.id} location_id={sales.location.id} />
-        </Can>
-      </HeaderCard>
+      <LocationHeader
+        name={locationName}
+        address={sales.location.address}
+        businessId={business.id}
+        locationId={sales.location.id}
+        metrics={metrics}
+        showAnalytics={showAnalytics}
+      />
 
-      {showLocationMetrics ? (
-        <LocationKPIs salesRows={sales.data} dispensers={dispensers} locationOverview={locationOverview} />
-      ) : null}
+      <Tabs defaultValue="overview" className="w-full">
+        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-xl border border-slate-200 bg-slate-50/80 p-1.5">
+          <TabsTrigger value="overview" className="gap-2 rounded-lg px-4 py-2 data-[state=active]:shadow-sm">
+            <LayoutGrid className="h-4 w-4" aria-hidden />
+            Overview
+          </TabsTrigger>
+          <TabsTrigger value="tanks" className="gap-2 rounded-lg px-4 py-2 data-[state=active]:shadow-sm">
+            <Droplets className="h-4 w-4" aria-hidden />
+            Tanks &amp; Dispensers
+            {tankStations.length > 0 ? (
+              <span className="ml-1 rounded-full bg-slate-200/80 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-600">
+                {tankStations.length}
+              </span>
+            ) : null}
+          </TabsTrigger>
+          <TabsTrigger value="sales" className="gap-2 rounded-lg px-4 py-2 data-[state=active]:shadow-sm">
+            <Receipt className="h-4 w-4" aria-hidden />
+            Sales
+            {salesRows.length > 0 ? (
+              <span className="ml-1 rounded-full bg-slate-200/80 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-600">
+                {salesRows.length}
+              </span>
+            ) : null}
+          </TabsTrigger>
+          {showAnalytics ? (
+            <TabsTrigger value="analytics" className="gap-2 rounded-lg px-4 py-2 data-[state=active]:shadow-sm">
+              <BarChart3 className="h-4 w-4" aria-hidden />
+              Analytics
+            </TabsTrigger>
+          ) : null}
+        </TabsList>
 
-      {showLocationMetrics ? (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="flex flex-col gap-6 lg:col-span-2">
+        {/* Overview */}
+        <TabsContent value="overview" className="mt-6 space-y-6">
+          {showAnalytics ? (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <MetricCard
+                label="Month sales"
+                value={`₦${formatCurrency(metrics.monthSales)}`}
+                hint={metrics.hasMonth ? monthLabel() : "From loaded records"}
+                icon={TrendingUp}
+                iconBg="bg-emerald-50"
+                iconColor="text-emerald-600"
+              />
+              <MetricCard
+                label={`Month ${label} sold`}
+                value={formatCurrency(metrics.monthKg)}
+                hint="This calendar month"
+                icon={Scale}
+                iconBg="bg-sky-50"
+                iconColor="text-sky-600"
+              />
+              <MetricCard
+                label="Month profit"
+                value={`₦${formatCurrency(metrics.monthProfit)}`}
+                hint="After supply cost"
+                icon={Wallet}
+                iconBg="bg-violet-50"
+                iconColor="text-violet-600"
+              />
+            </div>
+          ) : null}
+
+          {showAnalytics ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <div className="mb-4">
                 <h2 className="text-lg font-semibold tracking-tight text-slate-900">Last 7 days sales</h2>
                 <p className="mt-1 text-sm text-slate-500">Daily totals for this location</p>
               </div>
               <div className="px-1 sm:px-2">
-                <BarChartView data={result.slice(-7)} />
+                <BarChartView data={last7Days} />
               </div>
             </div>
+          ) : null}
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                <div className="min-w-0">
-                  <h2 className="text-lg font-semibold tracking-tight text-slate-900">Location performance</h2>
-                  <p className="mt-1 text-sm text-slate-500">Sales amount and quantity over time</p>
-                </div>
-                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
-                  <div className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-slate-50 p-1">
-                    {tabs.map((tab) => (
-                      <button
-                        key={tab}
-                        type="button"
-                        onClick={() => {
-                          setActiveTab(tab)
-                          handleChange(tab.toLowerCase())
-                        }}
-                        className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-                          activeTab === tab
-                            ? "bg-white text-slate-900 shadow-sm"
-                            : "text-slate-600 hover:text-slate-900"
-                        }`}
-                      >
-                        {tab}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex items-center justify-end gap-2 sm:justify-start">
-                    <span className="text-sm font-medium text-slate-600">Amount</span>
-                    <Switch
-                      checked={isKg}
-                      onCheckedChange={(checked) => {
-                        setIsKg(checked)
-                        setShowAmount(!checked)
-                      }}
-                      aria-label="Toggle between amount and kilograms"
-                    />
-                    <span className="text-sm font-medium text-slate-600">Kg</span>
-                  </div>
-                </div>
-              </div>
-              <div className="mt-4">
-                {showAmount ? (
-                  <DoubleLineChart
-                    _SalesData={salesDataState}
-                    xKey="group"
-                    y1Key="totalSalesAmount"
-                    toolTipTitle="total Sales Amount: ₦"
-                    name="Sales Amount"
-                  />
-                ) : (
-                  <DoubleLineChart
-                    stroke="#d81b60"
-                    _SalesData={salesDataState}
-                    xKey="group"
-                    y1Key="totalSalesKg"
-                    toolTipTitle="total Kg Quantity: "
-                    name="Sales KG Quantity"
-                  />
-                )}
+          <div>
+            <div className="mb-4 flex items-end justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-semibold tracking-tight text-slate-900">Tank snapshot</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  {tankStations.length > 0
+                    ? `Showing ${Math.min(TANK_SNAPSHOT_LIMIT, tankStations.length)} of ${tankStations.length} tanks`
+                    : "Quick view of tank inventory"}
+                </p>
               </div>
             </div>
+            {tankStations.length > 0 ? (
+              <div className="flex flex-col gap-6">
+                {tankSnapshot.map(({ tank, dispensers: stationDispensers }) => (
+                  <TankStation
+                    key={tank.id}
+                    tank={tank}
+                    dispensers={stationDispensers}
+                  />
+                ))}
+                {hasMoreTanks ? (
+                  <p className="text-center text-sm text-slate-500">
+                    View all tanks in the{" "}
+                    <span className="font-medium text-indigo-600">Tanks &amp; Dispensers</span> tab.
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              tanksEmptyState
+            )}
           </div>
+        </TabsContent>
 
-          <div className="flex flex-col gap-4">{dispensersBlock}</div>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-4">{dispensersBlock}</div>
-      )}
+        {/* Tanks & Dispensers */}
+        <TabsContent value="tanks" className="mt-6">
+          <div className="mb-4">
+            <h2 className="text-lg font-semibold tracking-tight text-slate-900">Tanks &amp; dispensers</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Tank inventory and pump meter readings — full width layout
+            </p>
+          </div>
+          {tankStations.length > 0 ? (
+            <div className="flex flex-col gap-8">
+              {tankStations.map(({ tank, dispensers: stationDispensers }) => (
+                <TankStation
+                  key={tank.id}
+                  tank={tank}
+                  dispensers={stationDispensers}
+                />
+              ))}
+            </div>
+          ) : (
+            tanksEmptyState
+          )}
+        </TabsContent>
 
-      <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-100 p-6">
-          <h2 className="text-lg font-semibold tracking-tight text-slate-900">Sales records</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            All recorded sales for {locationName}
-            <span className="text-slate-400"> · </span>
-            <span className="font-medium tabular-nums text-slate-600">{sales.data?.length ?? 0}</span>
-            <span className="text-slate-500"> {sales.data?.length === 1 ? "entry" : "entries"}</span>
-          </p>
-        </div>
-        <div className="p-4 sm:p-6">
-          <DataTable
-            data={sales.data}
-            dispensers={dispensers}
-            business={business}
-            locationId={sales.location.id}
-          />
-        </div>
-      </section>
+        {/* Sales */}
+        <TabsContent value="sales" className="mt-6">
+          <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="border-b border-slate-100 p-6">
+              <h2 className="text-lg font-semibold tracking-tight text-slate-900">Sales records</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                All recorded sales for {locationName}
+                <span className="text-slate-400"> · </span>
+                <span className="font-medium tabular-nums text-slate-600">{salesRows.length}</span>
+                <span className="text-slate-500"> {salesRows.length === 1 ? "entry" : "entries"}</span>
+              </p>
+            </div>
+            <div className="p-4 sm:p-6">
+              <DataTable
+                data={salesRows}
+                dispensers={dispensers}
+                business={business}
+                locationId={sales.location.id}
+              />
+            </div>
+          </section>
+        </TabsContent>
+
+        {/* Analytics */}
+        {showAnalytics ? (
+          <TabsContent value="analytics" className="mt-6 space-y-6">
+            <LocationKPIs
+              salesRows={salesRows}
+              dispensers={dispensers}
+              locationOverview={locationOverview}
+              showInventory
+            />
+            <SalesPerformanceCard initialSalesData={salesData.data} />
+          </TabsContent>
+        ) : null}
+      </Tabs>
     </div>
   )
 }

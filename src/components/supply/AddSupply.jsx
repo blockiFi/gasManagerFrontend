@@ -15,6 +15,7 @@ import { Loader2, Package, Plus, RefreshCcw } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { useSelector } from "react-redux"
+import useUnit from "@/hooks/useUnit"
 
 const todayYmd = () => {
   const d = new Date()
@@ -27,6 +28,7 @@ const selectClass =
   "flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 shadow-sm focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
 
 const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null, onSuccess, triggerClassName }) => {
+  const { label } = useUnit()
   const token = useSelector((state) => state.authentication.token)
   const {
     register,
@@ -208,7 +210,7 @@ const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null
               {!isUnlimited ? (
                 <>
                   <div className="space-y-2">
-                    <Label htmlFor="supply-qty">Quantity (kg)</Label>
+                    <Label htmlFor="supply-qty">Quantity ({label})</Label>
                     <Input
                       id="supply-qty"
                       type="number"
@@ -240,7 +242,7 @@ const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null
                 </>
               ) : (
                 <div className="space-y-2">
-                  <Label htmlFor="supply-unit-cost">Cost price per kg (₦)</Label>
+                  <Label htmlFor="supply-unit-cost">Cost price per {label} (₦)</Label>
                   <Input
                     id="supply-unit-cost"
                     type="number"
@@ -251,7 +253,7 @@ const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null
                   />
                   {errors.unit_cost?.type === "required" && (
                     <p className="text-xs text-red-600" role="alert">
-                      Cost price per kg is required
+                      Cost price per {label} is required
                     </p>
                   )}
                   <p className="text-xs text-slate-500">

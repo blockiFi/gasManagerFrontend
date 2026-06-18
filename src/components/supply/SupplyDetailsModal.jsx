@@ -12,6 +12,7 @@ import { cn, formatCurrency } from "@/lib/utils"
 import { format } from "date-fns"
 import { Loader2, Package, Truck, User } from "lucide-react"
 import { useSelector } from "react-redux"
+import useUnit from "@/hooks/useUnit"
 
 const Stat = ({ label, value, tone = "default" }) => {
   const toneClass =
@@ -38,6 +39,7 @@ function safeDate(raw) {
 }
 
 export default function SupplyDetailsModal({ open, onOpenChange, supply, businessId }) {
+  const { label } = useUnit()
   const token = useSelector((state) => state.authentication.token)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
@@ -95,7 +97,7 @@ export default function SupplyDetailsModal({ open, onOpenChange, supply, busines
   const quantityDisplay = useMemo(() => {
     if (header?.unlimited && !header?.sold) {
       const soldKg = totals?.total_kg_sold ?? 0
-      return soldKg > 0 ? `Running (${formatCurrency(soldKg)} kg sold)` : "Running"
+      return soldKg > 0 ? `Running (${formatCurrency(soldKg)} ${label} sold)` : "Running"
     }
     return formatCurrency(totals?.quantity ?? supply?.quantity ?? 0)
   }, [header, totals, supply])
@@ -187,15 +189,15 @@ export default function SupplyDetailsModal({ open, onOpenChange, supply, busines
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Stat label="Quantity (kg)" value={quantityDisplay} />
-              <Stat label="Quantity left (kg)" value={quantityLeftDisplay} tone={!header?.unlimited && (totals?.quantity_left ?? 0) > 0 ? "warn" : "good"} />
-              <Stat label="Total kg sold" value={formatCurrency(totals?.total_kg_sold ?? 0)} />
+              <Stat label={`Quantity (${label})`} value={quantityDisplay} />
+              <Stat label={`Quantity left (${label})`} value={quantityLeftDisplay} tone={!header?.unlimited && (totals?.quantity_left ?? 0) > 0 ? "warn" : "good"} />
+              <Stat label={`Total ${label} sold`} value={formatCurrency(totals?.total_kg_sold ?? 0)} />
               <Stat label="Total sales amount" value={`₦${formatCurrency(totals?.total_sales_amount ?? 0)}`} tone="good" />
               {header?.unlimited && !header?.sold ? (
-                <Stat label="Cost per kg" value={`₦${formatCurrency(Number(header?.unitCost ?? 0))}`} />
+                <Stat label={`Cost per ${label}`} value={`₦${formatCurrency(Number(header?.unitCost ?? 0))}`} />
               ) : null}
               <Stat label="Sales profit" value={`₦${formatCurrency(totals?.sales_profit ?? 0)}`} tone={(totals?.sales_profit ?? 0) >= 0 ? "good" : "bad"} />
-              <Stat label="Excess (kg)" value={formatCurrency(totals?.excess_kg ?? supply?.excess_kg ?? 0)} tone={(totals?.excess_kg ?? 0) < 0 ? "bad" : "default"} />
+              <Stat label={`Excess (${label})`} value={formatCurrency(totals?.excess_kg ?? supply?.excess_kg ?? 0)} tone={(totals?.excess_kg ?? 0) < 0 ? "bad" : "default"} />
               <Stat label="Excess profit" value={`₦${formatCurrency(totals?.excess_profit ?? 0)}`} />
               <Stat label="Total profit" value={`₦${formatCurrency(totals?.total_profit ?? 0)}`} tone="good" />
             </div>
@@ -213,7 +215,7 @@ export default function SupplyDetailsModal({ open, onOpenChange, supply, busines
                     <tr className="border-b border-slate-100 text-xs font-semibold uppercase tracking-wide text-slate-500">
                       <th className="px-5 py-3">Date</th>
                       <th className="px-5 py-3">Dispenser</th>
-                      <th className="px-5 py-3">Kg</th>
+                      <th className="px-5 py-3">{label}</th>
                       <th className="px-5 py-3">Amount</th>
                       <th className="px-5 py-3">Avg price</th>
                       <th className="px-5 py-3">Profit</th>

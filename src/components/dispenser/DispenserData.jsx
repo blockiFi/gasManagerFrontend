@@ -3,12 +3,14 @@ import pump from "@/assets/pump.png"
 import pumpGreen from "@/assets/pumpgreen.png"
 import { getDispenserFillPercent, getTankTier } from "@/lib/dispenserLevel"
 import { CircleCheckBig, TriangleAlert } from "lucide-react"
+import useUnit from "@/hooks/useUnit"
 
 /**
- * @param {{ dispenser: object, compact?: boolean }} props
+ * @param {{ dispenser: object, compact?: boolean, tankLabel?: string }} props
  * compact: header only (icon + name) for use inside the modern dispenser card right column.
  */
-const DispenserData = ({ dispenser, compact = false }) => {
+const DispenserData = ({ dispenser, compact = false, tankLabel }) => {
+  const { label } = useUnit()
   const pct = getDispenserFillPercent(dispenser.capacity, dispenser.current_level)
   const tier = getTankTier(pct)
   const pumpImg = tier === "low" ? pump : pumpGreen
@@ -29,7 +31,9 @@ const DispenserData = ({ dispenser, compact = false }) => {
           </h3>
           <div className="mt-0.5 flex items-center gap-1.5 text-slate-500">
             {icon}
-            <span className="text-[11px] font-medium text-slate-500">Dispenser</span>
+            <span className="text-[11px] font-medium text-slate-500">
+              {tankLabel ?? "Dispenser"}
+            </span>
           </div>
         </div>
       </div>
@@ -54,7 +58,7 @@ const DispenserData = ({ dispenser, compact = false }) => {
       <div>
         <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Tank capacity</p>
         <span className="mt-1 inline-flex rounded-lg bg-slate-100 px-2.5 py-1 text-sm font-semibold tabular-nums text-slate-700">
-          {dispenser.capacity} kg
+          {dispenser.capacity} {label}
         </span>
       </div>
     </div>

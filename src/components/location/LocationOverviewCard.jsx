@@ -1,6 +1,7 @@
 import { formatCurrency } from "@/lib/utils"
 import { CAPABILITIES } from "@/lib/permissions"
 import usePermissions from "@/hooks/usePermissions"
+import useUnit from "@/hooks/useUnit"
 import { Lock } from "lucide-react"
 import { Link, useNavigate } from "react-router-dom"
 
@@ -14,6 +15,7 @@ const Row = ({ label, value, mono }) => (
 const LocationOverviewCard = ({ location }) => {
   const navigate = useNavigate()
   const { can } = usePermissions()
+  const { label } = useUnit()
   const showMetrics = can(CAPABILITIES.VIEW_ANALYTICS)
   const locked = location.locked === true
   const dispensers = location.dispensers
@@ -74,7 +76,7 @@ const LocationOverviewCard = ({ location }) => {
           <>
             <div className="space-y-2.5">
               <Row label="Total sales" value={`₦${formatCurrency(ts.totalSales)}`} mono />
-              <Row label="Total kg" value={formatCurrency(ts.totalKg)} mono />
+              <Row label={`Total ${label}`} value={formatCurrency(ts.totalKg)} mono />
               <Row label="Total profit" value={`₦${formatCurrency(ts.profit)}`} mono />
             </div>
 
@@ -82,7 +84,7 @@ const LocationOverviewCard = ({ location }) => {
 
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div>
-                <p className="text-xs text-slate-500">Excess kg</p>
+                <p className="text-xs text-slate-500">Excess {label}</p>
                 <p className="mt-0.5 font-medium tabular-nums text-slate-900">
                   {formatCurrency(location.totalExcessKg)}
                 </p>
@@ -107,7 +109,7 @@ const LocationOverviewCard = ({ location }) => {
                   </p>
                 </div>
                 <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Kg</p>
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</p>
                   <p className="mt-1 text-sm font-semibold tabular-nums text-slate-900">
                     {formatCurrency(cm.totalKg)}
                   </p>

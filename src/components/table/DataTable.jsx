@@ -36,6 +36,7 @@ import UploadReciept from "../sales/UploadReciept"
 import ViewReciept from "../sales/ViewReciept"
 import Can from "@/components/Auth/Can"
 import { CAPABILITIES } from "@/lib/permissions"
+import useUnit from "@/hooks/useUnit"
 
 const money = (n) => `₦${formatCurrency(n)}`
 
@@ -61,16 +62,16 @@ const statusStyles = {
   confirmed: "bg-emerald-50 text-emerald-800 ring-emerald-200",
 }
 
-const COLUMN_LABELS = {
+const getColumnLabels = (unitLabel) => ({
   select: "#",
   dispenser: "Dispenser",
   opening_sales: "Opening (₦)",
   closing_sales: "Closing (₦)",
-  opening_kg: "Open kg",
-  closing_kg: "Close kg",
+  opening_kg: `Open ${unitLabel}`,
+  closing_kg: `Close ${unitLabel}`,
   price: "Price",
   average_price: "Avg price",
-  kg_quantity: "Qty (kg)",
+  kg_quantity: `Qty (${unitLabel})`,
   amount: "Amount",
   expected_sales_amount: "Expected",
   profit: "Profit",
@@ -78,9 +79,9 @@ const COLUMN_LABELS = {
   status: "Status",
   sales_date: "Date",
   Action: "Actions",
-}
+})
 
-export const columns = [
+export const buildDataTableColumns = (unitLabel) => [
   {
     id: "select",
     header: "#",
@@ -109,12 +110,12 @@ export const columns = [
   },
   {
     accessorKey: "opening_kg",
-    header: "Open kg",
+    header: `Open ${unitLabel}`,
     cell: ({ row }) => numCell(row.getValue("opening_kg")),
   },
   {
     accessorKey: "closing_kg",
-    header: "Close kg",
+    header: `Close ${unitLabel}`,
     cell: ({ row }) => numCell(row.getValue("closing_kg")),
   },
   {
@@ -129,7 +130,7 @@ export const columns = [
   },
   {
     accessorKey: "kg_quantity",
-    header: "Qty (kg)",
+    header: `Qty (${unitLabel})`,
     cell: ({ row }) => numCell(row.getValue("kg_quantity")),
   },
   {
@@ -236,6 +237,9 @@ export const columns = [
 ]
 
 export default function DataTable({ data = [], dispensers, business: _business, locationId }) {
+  const { label } = useUnit()
+  const columns = useMemo(() => buildDataTableColumns(label), [label])
+  const columnLabels = useMemo(() => getColumnLabels(label), [label])
   const [reversedArray, setReversedArray] = useState([])
 
   useEffect(() => {
@@ -320,7 +324,7 @@ export default function DataTable({ data = [], dispensers, business: _business, 
                     checked={column.getIsVisible()}
                     onCheckedChange={(value) => column.toggleVisibility(!!value)}
                   >
-                    {COLUMN_LABELS[column.id] ?? column.id}
+                    {columnLabels[column.id] ?? column.id}
                   </DropdownMenuCheckboxItem>
                 ))}
             </DropdownMenuContent>

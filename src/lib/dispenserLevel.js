@@ -46,3 +46,146 @@ export function getStatusLabel(pct) {
   if (t === "warn") return "Caution"
   return "OK"
 }
+
+/**
+ * Sales array on dispenser payloads (API may use `sales` or `Sales`).
+ * @param {object} dispenser
+ * @returns {Array<object>}
+ */
+export function getDispenserSales(dispenser) {
+  const raw = dispenser?.sales ?? dispenser?.Sales
+  return Array.isArray(raw) ? raw : []
+}
+
+/**
+ * Most recent sale for a dispenser (by sales_date, then id).
+ * @param {object} dispenser
+ * @returns {object | null}
+ */
+export function getLastSale(dispenser) {
+  const sales = getDispenserSales(dispenser)
+  if (sales.length === 0) return null
+  return [...sales].sort((a, b) => {
+    const da = new Date(a.sales_date ?? 0).getTime()
+    const db = new Date(b.sales_date ?? 0).getTime()
+    if (db !== da) return db - da
+    return (Number(b.id) || 0) - (Number(a.id) || 0)
+  })[0]
+}
+
+/**
+ * Closing meter readings from the most recent sale.
+ * @param {object} dispenser
+ * @returns {{ closingSales: number | null, closingKg: number | null, sale: object | null }}
+ */
+export function getLastClosingReadings(dispenser) {
+  const sale = getLastSale(dispenser)
+  if (!sale) {
+    return { closingSales: null, closingKg: null, sale: null }
+  }
+  const closingSales = Number(sale.closing_sales)
+  const closingKg = Number(sale.closing_kg)
+  return {
+    closingSales: Number.isFinite(closingSales) ? closingSales : null,
+    closingKg: Number.isFinite(closingKg) ? closingKg : null,
+    sale,
+  }
+}
+
+/**
+ * Tank label for display (name when available, else capacity).
+ * @param {object} dispenser
+ * @returns {string}
+ */
+export function getTankLabel(dispenser, unitLabel = "kg") {
+  const tank = dispenser?.tank ?? dispenser?.Tank
+  if (tank?.name) return tank.name
+  const tankName = dispenser?.tank_name
+  if (typeof tankName === "string" && tankName.trim() !== "") return tankName.trim()
+  const cap = Number(dispenser?.capacity) || 0
+  if (cap > 0) return `${cap} ${unitLabel} tank`
+  return "Tank"
+}
+
+/**
+ * @param {object} dispenser
+ * @returns {object | null}
+ */
+export function getTankFromDispenser(dispenser) {
+  return dispenser?.tank ?? dispenser?.Tank ?? null
+}
+
+/**
+ * Merge linked tank inventory onto a dispenser-shaped view model.
+ * @param {object} dispenser
+ * @param {object} [tankOverride]
+ * @returns {object}
+ */
+export function mergeTankIntoDispenser(dispenser, tankOverride) {
+  if (!dispenser) return dispenser
+  const tank = tankOverride ?? getTankFromDispenser(dispenser)
+  if (!tank) return dispenser
+  return {
+    ...dispenser,
+    tank,
+    tank_id: tank.id ?? dispenser.tank_id,
+    tank_name: tank.name,
+    capacity: tank.capacity,
+    current_level: tank.current_level,
+    prev_level: tank.prev_level,
+    empty_sale: tank.empty_sale,
+  }
+}
+
+/**
+ * Group dispensers by tank for station layout.
+ * @param {Array<object>} dispensers
+ * @param {Array<object>} [tanks]
+ * @returns {Array<{ tank: object, dispensers: Array<object> }>}
+ */
+export function groupStationsByTank(dispensers, tanks = []) {
+  const tankMap = new Map()
+
+  for (const tank of tanks) {
+    tankMap.set(String(tank.id), { tank, dispensers: [] })
+  }
+
+  for (const dispenser of dispensers) {
+    const tankFromDispenser = getTankFromDispenser(dispenser)
+    const tankId = String(dispenser.tank_id ?? tankFromDispenser?.id ?? "")
+    if (!tankId) continue
+
+    if (!tankMap.has(tankId)) {
+      const tank =
+        tankFromDispenser ??
+        ({
+          id: dispenser.tank_id,
+          name: getTankLabel(dispenser),
+          capacity: dispenser.capacity,
+          current_level: dispenser.current_level,
+          prev_level: dispenser.prev_level,
+          empty_sale: dispenser.empty_sale,
+          location_id: dispenser.location_id,
+          business_id: dispenser.business_id,
+        })
+      tankMap.set(tankId, { tank, dispensers: [] })
+    }
+
+    tankMap.get(tankId).dispensers.push(dispenser)
+  }
+
+  return [...tankMap.values()]
+}
+
+/**
+ * @param {object} dispenser
+ * @returns {{ tankId: string, capacity: number, currentLevel: number }}
+ */
+export function getTankInventoryFromDispenser(dispenser) {
+  const merged = mergeTankIntoDispenser(dispenser)
+  return {
+    tankId: String(merged.tank_id ?? merged.tank?.id ?? merged.id),
+    capacity: Number(merged.capacity) || 0,
+    currentLevel: Number(merged.current_level) || 0,
+  }
+}

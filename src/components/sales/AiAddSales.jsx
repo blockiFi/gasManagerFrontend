@@ -12,6 +12,7 @@ import { useForm } from "react-hook-form"
 import { useSelector } from "react-redux"
 import { useLocation, useNavigate } from "react-router-dom"
 import { toast } from "react-toastify"
+import useUnit from "@/hooks/useUnit"
 
 const selectClass = cn(
   "flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm",
@@ -24,6 +25,7 @@ const fileInputClass = cn(
 
 // eslint-disable-next-line react/prop-types -- API payload `{ success, data }` from parent
 const AiAddSales = ({ dispensers = {} }) => {
+  const { label } = useUnit()
   const navigate = useNavigate()
   const location = useLocation()
   const token = useSelector((state) => state.authentication.token)
@@ -246,7 +248,7 @@ const AiAddSales = ({ dispensers = {} }) => {
             {Number(openingKg) > 0 && Number(openingSales) > 0 ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-medium text-slate-600">Opening kg</Label>
+                  <Label className="text-xs font-medium text-slate-600">Opening {label}</Label>
                   <Input
                     type="number"
                     step="0.0001"
@@ -302,7 +304,7 @@ const AiAddSales = ({ dispensers = {} }) => {
           {Number(closingKg) > 0 && Number(closingSales) > 0 ? (
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-slate-600">Closing kg</Label>
+                <Label className="text-xs font-medium text-slate-600">Closing {label}</Label>
                 <Input
                   type="number"
                   step="0.0001"

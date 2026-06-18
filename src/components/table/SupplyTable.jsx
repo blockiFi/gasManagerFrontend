@@ -36,30 +36,31 @@ import CloseSupply from "../supplier/CloseSupply"
 import SupplyDetailsModal from "@/components/supply/SupplyDetailsModal"
 import Can from "@/components/Auth/Can"
 import { CAPABILITIES } from "@/lib/permissions"
+import useUnit from "@/hooks/useUnit"
 
 const isUnlimitedSupply = (row) => row.unlimited === true || row.unlimited === 1 || row.unlimited === "1"
 const isOpenSupply = (row) => !(row.sold === true || row.sold === 1 || row.sold === "1")
 export const isDelivered = (row) => row.supplied === 1 || row.supplied === true
 export { isUnlimitedSupply, isOpenSupply }
 
-const COLUMN_LABELS = {
+const getColumnLabels = (unitLabel) => ({
   rowNum: "#",
   id: "ID",
   locationName: "Location",
   dispenserName: "Dispenser",
-  quantity: "Qty (kg)",
+  quantity: `Qty (${unitLabel})`,
   amount: "Amount",
   supplierName: "Supplier",
   note: "Note",
   supplied: "Status",
   available_quantity: "Available",
-  excess_kg: "Surplus (kg)",
+  excess_kg: `Surplus (${unitLabel})`,
   purchased_at: "Purchased",
   delivered_at: "Delivered",
   actions: "Actions",
-}
+})
 
-const createColumns = (onSupplyUpdated, showLocationColumn) => [
+const createColumns = (onSupplyUpdated, showLocationColumn, unitLabel) => [
   {
     id: "rowNum",
     header: "#",
@@ -107,7 +108,7 @@ const createColumns = (onSupplyUpdated, showLocationColumn) => [
   },
   {
     accessorKey: "quantity",
-    header: "Qty (kg)",
+    header: `Qty (${unitLabel})`,
     cell: ({ row }) => {
       const s = row.original
       if (isUnlimitedSupply(s) && isOpenSupply(s)) {
@@ -197,7 +198,7 @@ const createColumns = (onSupplyUpdated, showLocationColumn) => [
   },
   {
     accessorKey: "excess_kg",
-    header: "Surplus (kg)",
+    header: `Surplus (${unitLabel})`,
     cell: ({ row }) => (
       <span className="tabular-nums text-sm text-slate-700">{row.getValue("excess_kg")}</span>
     ),
@@ -279,6 +280,7 @@ const SupplyTable = ({
   embedded = false,
   onSupplyUpdated,
 }) => {
+  const { label } = useUnit()
   const [locationFilterId, setLocationFilterId] = useState("")
   const locationsData = locations?.data
   const locationOptions = useMemo(() => {
@@ -309,9 +311,10 @@ const SupplyTable = ({
   const [selectedSupply, setSelectedSupply] = useState(null)
 
   const columns = useMemo(
-    () => createColumns(onSupplyUpdated, !embedded),
-    [onSupplyUpdated, embedded]
+    () => createColumns(onSupplyUpdated, !embedded, label),
+    [onSupplyUpdated, embedded, label],
   )
+  const columnLabels = useMemo(() => getColumnLabels(label), [label])
 
   const table = useReactTable({
     data: reversedArray,
@@ -417,7 +420,7 @@ const SupplyTable = ({
                     checked={column.getIsVisible()}
                     onCheckedChange={(value) => column.toggleVisibility(!!value)}
                   >
-                    {COLUMN_LABELS[column.id] ?? column.id}
+                    {columnLabels[column.id] ?? column.id}
                   </DropdownMenuCheckboxItem>
                 ))}
             </DropdownMenuContent>

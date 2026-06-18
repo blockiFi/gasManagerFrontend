@@ -5,6 +5,7 @@ import {
   getDispenserFillRatioClamped,
   getTankTier,
 } from "@/lib/dispenserLevel"
+import useUnit from "@/hooks/useUnit"
 
 const TIER_COLORS = {
   low: { main: "#f43f5e", light: "#fda4af", dark: "#9f1239" },
@@ -53,6 +54,7 @@ function buildWavePath({ amplitude = 4, period = 40, repeats = 3, height = 30 })
 }
 
 const Tank = ({ dispenser }) => {
+  const { label, labelLong } = useUnit()
   const ratio = getDispenserFillRatioClamped(dispenser.capacity, dispenser.current_level)
   const labelPct = getDispenserFillPercent(dispenser.capacity, dispenser.current_level)
   const tier = getTankTier(labelPct)
@@ -70,7 +72,7 @@ const Tank = ({ dispenser }) => {
   const liquidH = (fillPct / 100) * INNER_H
   const liquidY = INNER_BOTTOM - liquidH
 
-  const ariaLabel = `Tank ${labelPct} percent full (${level.toFixed(2)} of ${cap.toFixed(2)} kilograms)`
+  const ariaLabel = `Tank ${labelPct} percent full (${level.toFixed(2)} of ${cap.toFixed(2)} ${labelLong})`
 
   const tickPercents = [100, 75, 50, 25, 0]
   const tickKg = (p) => (cap * p) / 100
@@ -427,7 +429,7 @@ const Tank = ({ dispenser }) => {
           className="tabular-nums"
           fontFamily="system-ui, sans-serif"
         >
-          {level.toFixed(1)} kg
+          {level.toFixed(1)} {label}
         </text>
       </svg>
     </div>

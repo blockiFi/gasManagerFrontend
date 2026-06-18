@@ -1,5 +1,6 @@
 import { Fuel, Gauge, TrendingUp, Warehouse } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
+import useUnit from "@/hooks/useUnit"
 
 const StatCard = ({ label, value, hint, icon: Icon, iconBg, iconColor }) => (
   <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -23,6 +24,7 @@ const OverviewStats = ({
   percentageAvailable,
   available,
 }) => {
+  const { label } = useUnit()
   const pct = Math.min(100, Math.max(0, Number(percentageAvailable) || 0))
 
   return (
@@ -45,7 +47,7 @@ const OverviewStats = ({
       />
       <StatCard
         label="Total capacity"
-        value={`${totalCapacity} L`}
+        value={`${totalCapacity} ${label}`}
         hint="Active dispensers only"
         icon={Warehouse}
         iconBg="bg-amber-50"
@@ -60,7 +62,7 @@ const OverviewStats = ({
         </div>
         <p className="mt-3 text-2xl font-semibold tabular-nums tracking-tight text-slate-900">
           {percentageAvailable}%{" "}
-          <span className="text-base font-medium text-slate-500">({available} kg)</span>
+          <span className="text-base font-medium text-slate-500">({available} {label})</span>
         </p>
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
           <div

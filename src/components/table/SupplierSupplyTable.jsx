@@ -34,19 +34,20 @@ import {
 import { formatCurrency } from "@/lib/utils"
 import { format } from "date-fns"
 import { ListFilter, MapPin, Package, Search } from "lucide-react"
+import useUnit from "@/hooks/useUnit"
 
-const COLUMN_LABELS = {
+const getColumnLabels = (unitLabel) => ({
   rowNum: "#",
   locationName: "Location",
   dispenserName: "Dispenser",
-  quantity: "Qty (kg)",
+  quantity: `Qty (${unitLabel})`,
   amount: "Amount",
   supplied: "Status",
   purchased_at: "Purchased",
   delivered_at: "Delivered",
-}
+})
 
-const columns = [
+const buildColumns = (unitLabel) => [
   {
     id: "rowNum",
     header: "#",
@@ -81,7 +82,7 @@ const columns = [
   },
   {
     accessorKey: "quantity",
-    header: "Qty (kg)",
+    header: `Qty (${unitLabel})`,
     cell: ({ row }) => {
       const s = row.original
       if (isUnlimitedSupply(s) && isOpenSupply(s)) {
@@ -164,6 +165,9 @@ const columns = [
 
 // eslint-disable-next-line react/prop-types
 const SupplierSupplyTable = ({ data = [], businessId, emptyHint }) => {
+  const { label } = useUnit()
+  const columns = useMemo(() => buildColumns(label), [label])
+  const columnLabels = useMemo(() => getColumnLabels(label), [label])
   const [reversedArray, setReversedArray] = useState([])
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [selectedSupply, setSelectedSupply] = useState(null)
@@ -256,7 +260,7 @@ const SupplierSupplyTable = ({ data = [], businessId, emptyHint }) => {
                   checked={column.getIsVisible()}
                   onCheckedChange={(value) => column.toggleVisibility(!!value)}
                 >
-                  {COLUMN_LABELS[column.id] ?? column.id}
+                  {columnLabels[column.id] ?? column.id}
                 </DropdownMenuCheckboxItem>
               ))}
           </DropdownMenuContent>
@@ -324,7 +328,7 @@ const SupplierSupplyTable = ({ data = [], businessId, emptyHint }) => {
         {totalRows > 0 ? (
           <div className="grid gap-3 border-t border-slate-100 bg-slate-50/80 px-4 py-3 sm:grid-cols-2">
             <div className="flex items-center justify-between text-sm">
-              <span className="text-xs font-medium uppercase tracking-wide text-slate-500">Filtered kg</span>
+              <span className="text-xs font-medium uppercase tracking-wide text-slate-500">Filtered {label}</span>
               <span className="font-semibold tabular-nums text-slate-900">
                 {formatCurrency(filteredTotal.kg)}
               </span>
