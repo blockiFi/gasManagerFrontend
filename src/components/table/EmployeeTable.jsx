@@ -1,4 +1,5 @@
 "use client"
+import useConfirm from "@/components/patterns/useConfirm"
 
 import ResetPassword from "@/components/employee/ResetPassword"
 import AssignRole from "@/components/employee/AssignRole"
@@ -82,13 +83,20 @@ const EmployeeTable = ({ data = [], businessId, isOwner = false }) => {
   const navigate = useNavigate()
   const location = useLocation()
   const [revokingId, setRevokingId] = useState(null)
+  const [confirm, confirmDialog] = useConfirm()
   const [sorting, setSorting] = useState([])
   const [columnFilters, setColumnFilters] = useState([])
   const [columnVisibility, setColumnVisibility] = useState({})
   const [rowSelection, setRowSelection] = useState({})
 
   const handleRevoke = async (userId, assignment) => {
-    if (!window.confirm(`Remove "${assignment.name}" from this user?`)) return
+    const ok = await confirm({
+      title: `Remove the "${assignment.name}" role?`,
+      description: "This user loses the access that role gives.",
+      confirmLabel: "Remove role",
+      destructive: true,
+    })
+    if (!ok) return
     setRevokingId(assignment.assignment_id)
     const res = await revokeUserRole(token, userId, assignment.assignment_id, businessId)
     setRevokingId(null)
@@ -193,6 +201,7 @@ const EmployeeTable = ({ data = [], businessId, isOwner = false }) => {
 
   return (
     <div className="w-full space-y-4">
+      {confirmDialog}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative max-w-md flex-1">
           <Search

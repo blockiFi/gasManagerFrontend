@@ -13,8 +13,13 @@ import {
 import { createRole, deleteRole, updateRole } from "@/lib/request"
 import { permissionLabel } from "@/lib/permissions"
 import { RoleFormFields } from "@/components/roles/RolePermissionPicker"
-import { Loader2, Pencil, Plus, Trash2 } from "lucide-react"
+import { Pencil, Plus, Trash2 } from "lucide-react"
 import { useEffect } from "react"
+import TeamTabs from "@/components/employee/TeamTabs"
+import PageHeader from "@/components/patterns/PageHeader"
+import { ErrorState } from "@/components/patterns/States"
+import useConfirm from "@/components/patterns/useConfirm"
+import { Badge } from "@/components/ui/badge"
 
 export default function RolesPage() {
   const { roles } = useLoaderData()
@@ -31,6 +36,7 @@ export default function RolesPage() {
   const [permissions, setPermissions] = useState([])
   const [saving, setSaving] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
+  const [confirm, confirmDialog] = useConfirm()
 
 
   useEffect(() => {
@@ -89,7 +95,13 @@ export default function RolesPage() {
       toast.warn("System roles cannot be deleted.")
       return
     }
-    if (!window.confirm(`Delete role "${role.name}"?`)) return
+    const ok = await confirm({
+      title: `Delete the "${role.name}" role?`,
+      description: "Anyone assigned this role loses the access it gives. This cannot be undone.",
+      confirmLabel: "Delete role",
+      destructive: true,
+    })
+    if (!ok) return
     setDeletingId(role.id)
     const res = await deleteRole(token, business.id, role.id)
     setDeletingId(null)
@@ -107,80 +119,61 @@ export default function RolesPage() {
   )
 
   if (!roles?.success) {
-    return (
-      <div className="rounded-2xl border border-rose-200 bg-rose-50 px-6 py-8 text-center text-sm text-rose-800">
-        {roles?.error ?? "Could not load roles."}
-      </div>
-    )
+    return <ErrorState title="Roles didn't load" description={roles?.error ?? "Could not load roles."} onRetry={refresh} />
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex gap-4">
-            <div>
-              <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">Roles & permissions</h1>
-              <p className="mt-1 max-w-xl text-sm text-slate-600">
-                Create custom roles and choose exactly what each role can view and do.
-              </p>
-            </div>
-          </div>
-          <Button className="bg-indigo-600 hover:bg-indigo-700" onClick={openCreate}>
-            <Plus className="mr-2 h-4 w-4" />
+      {confirmDialog}
+      <PageHeader
+        title="Team"
+        description="Create roles and choose exactly what each one can view and do."
+        actions={
+          <Button onClick={openCreate}>
+            <Plus aria-hidden />
             Create role
           </Button>
-        </div>
-      </div>
+        }
+      />
+      <TeamTabs />
 
       <div className="grid gap-4">
         {sorted.map((role) => (
-          <article
-            key={role.id}
-            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-          >
+          <article key={role.id} className="rounded-lg border border-border bg-surface p-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-semibold text-slate-900">{role.name}</h2>
-                  {role.is_system ? (
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
-                      System
-                    </span>
-                  ) : null}
+                  <h2 className="text-base font-semibold text-foreground">{role.name}</h2>
+                  {role.is_system ? <Badge>System</Badge> : null}
+                  <span className="text-xs text-muted-foreground">
+                    {(role.permissions ?? []).length} {(role.permissions ?? []).length === 1 ? "permission" : "permissions"}
+                  </span>
                 </div>
                 {role.description ? (
-                  <p className="mt-1 text-sm text-slate-600">{role.description}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{role.description}</p>
                 ) : null}
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {(role.permissions ?? []).map((p) => (
-                    <span
-                      key={p}
-                      className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-800 ring-1 ring-indigo-100"
-                    >
+                    <Badge key={p} tone="brand" className="rounded-md">
                       {permissionLabel(p)}
-                    </span>
+                    </Badge>
                   ))}
                 </div>
               </div>
               <div className="flex shrink-0 gap-2">
-                <Button variant="outline" size="sm" onClick={() => openEdit(role)}>
-                  <Pencil className="mr-1.5 h-4 w-4" />
+                <Button variant="secondary" size="sm" onClick={() => openEdit(role)}>
+                  <Pencil aria-hidden />
                   Edit
                 </Button>
                 {!role.is_system ? (
                   <Button
-                    variant="outline"
-                    size="sm"
-                    className="border-rose-200 text-rose-700 hover:bg-rose-50"
-                    disabled={deletingId === role.id}
+                    variant="destructive-outline"
+                    size="icon-sm"
+                    loading={deletingId === role.id}
+                    aria-label={`Delete ${role.name}`}
                     onClick={() => handleDelete(role)}
                   >
-                    {deletingId === role.id ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Trash2 className="h-4 w-4" />
-                    )}
+                    {deletingId === role.id ? null : <Trash2 aria-hidden />}
                   </Button>
                 ) : null}
               </div>
@@ -204,11 +197,10 @@ export default function RolesPage() {
             disabled={saving}
           />
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
+            <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>
               Cancel
             </Button>
-            <Button type="button" disabled={saving} onClick={handleSave}>
-              {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            <Button type="button" loading={saving} onClick={handleSave}>
               {editing ? "Save changes" : "Create role"}
             </Button>
           </DialogFooter>

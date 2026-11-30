@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react"
+import PageHeader from "@/components/patterns/PageHeader"
+import { InlineAlert } from "@/components/patterns/States"
+import { Badge } from "@/components/ui/badge"
+import { cn } from "@/lib/utils"
 import { useDispatch, useSelector } from "react-redux"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { Button } from "@/components/ui/button"
-import { Check, CreditCard, Loader2 } from "lucide-react"
+import { Check, Loader2 } from "lucide-react"
 import {
   initializeSubscriptionPayment,
   verifySubscriptionPayment,
@@ -76,75 +80,71 @@ export default function Subscribe() {
 
   const currentPlanKey = subscription?.plan_key
 
+  const statusTone = subscription?.is_active ? "success" : subscription?.on_trial ? "warning" : "danger"
+
   return (
-    <div className="mx-auto max-w-5xl">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-slate-900">Billing & subscription</h1>
-        <p className="mt-2 text-slate-600">
-          Choose a plan based on how many locations you operate. All plans are billed monthly via Paystack.
-        </p>
-        <p className="mt-3 inline-flex rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-700">
-          {statusLabel()}
-        </p>
-      </div>
+    <div className="mx-auto flex max-w-5xl flex-col gap-6">
+      <PageHeader
+        title="Billing"
+        description="Choose a plan by how many locations you operate. Plans are billed monthly through Paystack."
+        meta={
+          <Badge tone={statusTone} dot>
+            {statusLabel()}
+          </Badge>
+        }
+      />
 
       {verifying ? (
-        <div className="mb-6 flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-indigo-900">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Verifying your payment…
-        </div>
+        <InlineAlert tone="info">
+          <span className="inline-flex items-center gap-2">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            Verifying your payment…
+          </span>
+        </InlineAlert>
       ) : null}
+      {success ? <InlineAlert tone="success">{success}</InlineAlert> : null}
+      {error ? <InlineAlert tone="danger">{error}</InlineAlert> : null}
 
-      {success ? (
-        <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900">
-          {success}
-        </div>
-      ) : null}
-
-      {error ? (
-        <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-900">
-          {error}
-        </div>
-      ) : null}
-
-      <div className="grid gap-6 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-3">
         {plans.map((plan) => {
           const isCurrent = currentPlanKey === plan.key && subscription?.is_active
           return (
             <div
               key={plan.key}
-              className="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+              className={cn(
+                "relative flex flex-col rounded-lg border bg-surface p-6",
+                isCurrent ? "border-brand ring-1 ring-brand" : "border-border"
+              )}
             >
-              <div className="mb-4 flex items-center gap-2">
-                <CreditCard className="h-5 w-5 text-indigo-600" />
-                <h2 className="text-lg font-semibold text-slate-900">{plan.name}</h2>
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 className="text-base font-semibold text-foreground">{plan.name}</h2>
+                {isCurrent ? <Badge tone="brand">Current plan</Badge> : null}
               </div>
-              <p className="text-3xl font-bold tabular-nums text-slate-900">
+              <p className="num text-3xl font-semibold tracking-tight text-foreground">
                 {formatPlanPrice(plan.amount_ngn)}
-                <span className="text-base font-normal text-slate-500">/mo</span>
+                <span className="text-sm font-normal text-muted-foreground"> / month</span>
               </p>
-              <p className="mt-2 text-sm text-slate-600">{plan.description}</p>
-              <ul className="mt-4 flex-1 space-y-2 text-sm text-slate-700">
+              <p className="mt-2 text-sm text-muted-foreground">{plan.description}</p>
+              <ul className="mt-4 flex-1 space-y-2 text-sm text-foreground">
                 <li className="flex items-center gap-2">
-                  <Check className="h-4 w-4 text-emerald-600" />
+                  <Check className="h-4 w-4 shrink-0 text-success" aria-hidden />
                   {plan.max_locations === null
                     ? "Unlimited locations"
                     : `${plan.max_locations} location${plan.max_locations === 1 ? "" : "s"}`}
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="h-4 w-4 text-emerald-600" />
-                  Sales, supplies & analytics
+                  <Check className="h-4 w-4 shrink-0 text-success" aria-hidden />
+                  Sales, supplies and analytics
                 </li>
               </ul>
               <Can capability={CAPABILITIES.BILLING_MANAGE}>
                 <Button
-                  className="mt-6 w-full bg-indigo-600 hover:bg-indigo-700"
-                  disabled={loadingPlan !== null || isCurrent}
+                  className="mt-6 w-full"
+                  variant={isCurrent ? "secondary" : "default"}
+                  disabled={(loadingPlan !== null && loadingPlan !== plan.key) || isCurrent}
+                  loading={loadingPlan === plan.key}
                   onClick={() => handleSubscribe(plan.key)}
                 >
-                  {loadingPlan === plan.key ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : null}
                   {isCurrent ? "Current plan" : subscription?.is_active ? "Upgrade" : "Subscribe"}
                 </Button>
               </Can>
@@ -154,9 +154,9 @@ export default function Subscribe() {
       </div>
 
       {subscription?.has_access && !reference ? (
-        <div className="mt-8 text-center">
-          <Button variant="outline" onClick={() => navigate("/dashboard")}>
-            Back to dashboard
+        <div className="text-center">
+          <Button variant="ghost" onClick={() => navigate("/dashboard")}>
+            Back to overview
           </Button>
         </div>
       ) : null}

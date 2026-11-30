@@ -2,8 +2,7 @@
 import { getLastClosingReadings } from "@/lib/dispenserLevel"
 import useUnit from "@/hooks/useUnit"
 
-const GLOW =
-  "font-mono tabular-nums tracking-tight text-cyan-100 [text-shadow:0_0_10px_rgba(186,230,253,0.75),0_0_20px_rgba(34,211,238,0.35)]"
+const GLOW = "font-mono num tracking-tight text-meter-foreground"
 
 function formatReading(value) {
   const n = Number(value)
@@ -22,7 +21,7 @@ export default function MeterPanel({ dispenser }) {
 
   return (
     <div
-      className="w-full rounded-xl bg-slate-950 px-4 py-3 shadow-inner ring-1 ring-inset ring-slate-800"
+      className="w-full rounded-lg bg-meter px-4 py-3 ring-1 ring-inset ring-white/10"
       aria-label={
         hasSale
           ? `Closing sales ${formatReading(closingSales)} naira, closing ${label} ${formatReading(closingKg)}`
@@ -31,19 +30,19 @@ export default function MeterPanel({ dispenser }) {
     >
       <div className="flex flex-col gap-3">
         <div className="text-right">
-          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+          <p className="text-xs font-medium text-meter-foreground/60">
             Closing sales
           </p>
-          <p className={`mt-0.5 text-lg sm:text-xl ${hasSale ? GLOW : "font-mono text-slate-600"}`}>
+          <p className={`mt-0.5 text-lg sm:text-xl ${hasSale ? GLOW : "font-mono text-meter-foreground/40"}`}>
             {hasSale ? formatReading(closingSales) : "—"}
           </p>
         </div>
-        <div className="border-t border-slate-800/80 pt-3 text-right">
-          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+        <div className="border-t border-white/10 pt-3 text-right">
+          <p className="text-xs font-medium text-meter-foreground/60">
             Closing {label}
           </p>
           <p
-            className={`mt-0.5 text-2xl font-bold sm:text-3xl ${hasSale ? GLOW : "font-mono text-slate-600"}`}
+            className={`mt-0.5 text-2xl font-bold sm:text-3xl ${hasSale ? GLOW : "font-mono text-meter-foreground/40"}`}
           >
             {hasSale ? formatReading(closingKg) : "—"}
           </p>

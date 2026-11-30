@@ -625,7 +625,8 @@ export   const getBusinessLocations = async(token ,businessId  , param = '') => 
            return { success : false,
             error: "User Have no Busines"}
         }
-       } catch (error) {
+       } catch {
+        return { success: false, error: "Could not load sales." }
        }
  }
 

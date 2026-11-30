@@ -30,14 +30,14 @@ export default function BrandLogo({
             className={cn(
               "font-semibold tracking-tight",
               sizes.text,
-              dark ? "text-white" : "text-slate-900",
+              dark ? "text-white" : "text-foreground",
               textClassName
             )}
           >
             {BRAND_NAME}
           </p>
           {showTagline ? (
-            <p className={cn(sizes.tagline, dark ? "text-slate-400" : "text-slate-500")}>
+            <p className={cn(sizes.tagline, dark ? "text-white/60" : "text-muted-foreground")}>
               {BRAND_TAGLINE}
             </p>
           ) : null}

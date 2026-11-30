@@ -53,12 +53,13 @@ const AddEmployee = ({business_id}) => {
                     setLoading(false);
                     setError("Error Occured While Adding Employee  !!!");
                 }
-            }).catch((err)=>{
+            }).catch(()=>{
                 setLoading(false);
                 setError("Error Occured While Adding Employee !!!");
 
             })
-           } catch (err) {
+           } catch {
+             setLoading(false);
            }
         
 

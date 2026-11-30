@@ -90,9 +90,9 @@ const UploadReciept = ({salesID , businessID , locationID}) => {
       <DialogHeader>
         <DialogTitle>Upload Sales Reciept</DialogTitle>
         {errors && <DialogDescription>
-            {errors.map(error => {
-                return (<h1 className="text-red-500 text-xs">{error}</h1>)
-            })}
+            {errors.map((error, index) => (
+                <span key={index} className="block text-xs text-danger">{error}</span>
+            ))}
             </DialogDescription>}
       </DialogHeader>
       {success ? 
