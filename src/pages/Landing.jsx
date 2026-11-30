@@ -10,7 +10,7 @@ import LandingFooter from "@/components/landing/LandingFooter"
 
 export default function Landing() {
   return (
-    <div className="theme-light min-h-screen bg-slate-950 text-slate-200 antialiased">
+    <div className="theme-light landing-scope min-h-screen bg-slate-950 text-slate-200 antialiased">
       <LandingNav />
       <main>
         <Hero />

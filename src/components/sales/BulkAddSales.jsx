@@ -2,7 +2,7 @@
 
 import { FileDrop } from "@/components/ui/file-drop"
 import { EmptyState, } from "@/components/patterns/States"
-import { NativeSelect } from "@/components/ui/select"
+import { NativeSelect } from "@/components/ui/native-select"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DatePickerField } from "@/components/ui/date-picker-field";
 import { Button } from "@/components/ui/button";

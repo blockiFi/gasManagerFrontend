@@ -5,9 +5,10 @@ export default function NavigationProgress({ busy }) {
       className={`pointer-events-none fixed left-0 right-0 top-0 z-[100] h-0.5 overflow-hidden bg-transparent transition-opacity duration-300 ${
         busy ? "opacity-100" : "opacity-0"
       }`}
-      aria-busy={busy}
-      aria-live="polite"
       role="progressbar"
+      aria-label="Page loading"
+      aria-busy={busy}
+      aria-hidden={busy ? undefined : true}
       aria-valuetext={busy ? "Loading" : undefined}
     >
       {busy ? (

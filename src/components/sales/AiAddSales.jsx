@@ -2,7 +2,7 @@
 
 import { FileDrop } from "@/components/ui/file-drop"
 import { EmptyState, } from "@/components/patterns/States"
-import { NativeSelect } from "@/components/ui/select"
+import { NativeSelect } from "@/components/ui/native-select"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"

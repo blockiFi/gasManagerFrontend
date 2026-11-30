@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { NativeSelect } from "@/components/ui/select"
+import { NativeSelect } from "@/components/ui/native-select"
 import { ChevronDownIcon } from "@radix-ui/react-icons"
 import {
   flexRender,

@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { NativeSelect } from "@/components/ui/select"
+import { NativeSelect } from "@/components/ui/native-select"
 import { useSelector } from "react-redux"
 import { useNavigate, useLocation } from "react-router-dom"
 import { toast } from "react-toastify"

@@ -27,8 +27,8 @@ import {
 } from "@/components/ui/dialog"
 import { Field } from "@/components/ui/field"
 import { AffixInput, Input } from "@/components/ui/input"
+import { NativeSelect } from "@/components/ui/native-select"
 import {
-  NativeSelect,
   Select,
   SelectContent,
   SelectItem,
@@ -177,7 +177,7 @@ export default function DevUi() {
           </Field>
           <Field label="Pump">
             <Select defaultValue="p1">
-              <SelectTrigger>
+              <SelectTrigger aria-label="Pump">
                 <SelectValue placeholder="Choose a pump" />
               </SelectTrigger>
               <SelectContent>

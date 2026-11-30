@@ -1,5 +1,5 @@
 import DoubleLineChart from "@/components/charts/DoubleLineChart"
-import { NativeSelect } from "@/components/ui/select"
+import { NativeSelect } from "@/components/ui/native-select"
 import ObtionSelector from "@/components/ObtionSelector"
 import AnalyticsKpiStrip from "@/components/analytic/AnalyticsKpiStrip"
 import { getSalesByGroup } from "@/lib/request"

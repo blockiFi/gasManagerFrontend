@@ -1,10 +1,9 @@
-import { useMemo } from "react"
+import { lazy, Suspense, useMemo } from "react"
 import { useSelector } from "react-redux"
 import { Link, useLoaderData, useSearchParams } from "react-router-dom"
 import { BarChart3, Droplets, Fuel, Gauge, LayoutGrid, Plus, Receipt, Scale, TrendingUp, Wallet } from "lucide-react"
 
 import Can from "@/components/Auth/Can"
-import BarChartView from "@/components/charts/BarChartView"
 import AddDispenser from "@/components/dispenser/AddDispenser"
 import AddTank from "@/components/dispenser/AddTank"
 import TankStation from "@/components/dispenser/TankStation"
@@ -18,6 +17,7 @@ import { EmptyState } from "@/components/patterns/States"
 import DataTable from "@/components/table/DataTable"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import usePermissions from "@/hooks/usePermissions"
 import useUnit from "@/hooks/useUnit"
@@ -25,6 +25,9 @@ import { groupStationsByTank, mergeTankIntoDispenser } from "@/lib/dispenserLeve
 import { formatMoney, formatNumber, formatPercent, formatQuantity } from "@/lib/format"
 import { computeLocationMetrics, monthLabel, sumSalesByDate } from "@/lib/locationMetrics"
 import { CAPABILITIES } from "@/lib/permissions"
+
+// The charts library is large; load it only when a chart is actually shown.
+const BarChartView = lazy(() => import("@/components/charts/BarChartView"))
 
 const TANK_SNAPSHOT_LIMIT = 2
 const TAB_IDS = ["overview", "tanks", "sales", "analytics"]
@@ -209,7 +212,9 @@ const Location = () => {
           {showAnalytics ? (
             <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
               <Section card title="Last 7 days" description="Daily sales totals for this location">
-                <BarChartView data={last7Days} />
+                <Suspense fallback={<Skeleton className="h-64" />}>
+                  <BarChartView data={last7Days} />
+                </Suspense>
               </Section>
               <Section card title={monthLabel()} description="This calendar month">
                 <dl className="space-y-4">

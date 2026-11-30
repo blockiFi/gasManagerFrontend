@@ -138,6 +138,16 @@
 }
 
 @layer base {
+  /* The landing page is always dark, so its muted greys need to be lighter
+     than the app's light-surface greys to stay readable. */
+  .landing-scope {
+    --n-400: 45 8% 68%;
+    --n-500: 45 6% 60%;
+    --n-600: 45 5% 58%;
+  }
+}
+
+@layer base {
   * {
     @apply border-border;
   }

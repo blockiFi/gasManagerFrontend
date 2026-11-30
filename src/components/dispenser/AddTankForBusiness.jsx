@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button"
-import { NativeSelect } from "@/components/ui/select"
+import { NativeSelect } from "@/components/ui/native-select"
 import {
   Dialog,
   DialogContent,
