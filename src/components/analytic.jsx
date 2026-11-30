@@ -176,7 +176,7 @@ const Analytic = ({ locations }) => {
         return (
           <DoubleLineChart
             {...common}
-            stroke="#db2777"
+            stroke="hsl(var(--chart-4))"
             y1Key="totalSalesKg"
             projected="projected_totalSalesKg"
             toolTipTitle={`${label}: `}
@@ -187,7 +187,7 @@ const Analytic = ({ locations }) => {
         return (
           <DoubleLineChart
             {...common}
-            stroke="#059669"
+            stroke="hsl(var(--chart-2))"
             y1Key="profit"
             projected="projected_profit"
             toolTipTitle="Profit: ₦"

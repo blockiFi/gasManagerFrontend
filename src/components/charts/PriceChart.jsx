@@ -178,16 +178,16 @@ const PriceChart = ({ data = [] }) => {
           <ComposedChart data={chartData} margin={chartMargins}>
             <defs>
               <linearGradient id="priceAreaFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#4f46e5" stopOpacity={0.22} />
-                <stop offset="100%" stopColor="#4f46e5" stopOpacity={0.02} />
+                <stop offset="0%" stopColor="hsl(var(--chart-1))" stopOpacity={0.22} />
+                <stop offset="100%" stopColor="hsl(var(--chart-1))" stopOpacity={0.02} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--chart-grid))" vertical={false} />
             <XAxis
               dataKey="created_at"
-              tick={{ fill: "#64748b", fontSize: compact ? 10 : 11 }}
+              tick={{ fill: "hsl(var(--muted-foreground))", fontSize: compact ? 10 : 11 }}
               tickLine={false}
-              axisLine={{ stroke: "#e2e8f0" }}
+              axisLine={{ stroke: "hsl(var(--chart-grid))" }}
               interval={chartData.length > 8 && compact ? "preserveStartEnd" : 0}
               minTickGap={compact ? 4 : 12}
               angle={compact && chartData.length > 4 ? -35 : 0}
@@ -198,12 +198,12 @@ const PriceChart = ({ data = [] }) => {
             <YAxis
               domain={yDomain}
               width={yAxisWidth}
-              tick={{ fill: "#64748b", fontSize: compact ? 10 : 11 }}
+              tick={{ fill: "hsl(var(--muted-foreground))", fontSize: compact ? 10 : 11 }}
               tickLine={false}
-              axisLine={{ stroke: "#e2e8f0" }}
+              axisLine={{ stroke: "hsl(var(--chart-grid))" }}
               tickFormatter={(v) => formatAxisPrice(v, compact)}
             />
-            <Tooltip content={<PriceTooltip />} cursor={{ stroke: "#cbd5e1", strokeWidth: 1 }} />
+            <Tooltip content={<PriceTooltip />} cursor={{ stroke: "hsl(var(--chart-grid))", strokeWidth: 1 }} />
             <Area
               type="monotone"
               dataKey="price"
@@ -214,7 +214,7 @@ const PriceChart = ({ data = [] }) => {
             <Line
               type="monotone"
               dataKey="price"
-              stroke="#4f46e5"
+              stroke="hsl(var(--chart-1))"
               strokeWidth={compact ? 2 : 2.5}
               dot={(props) => {
                 const { cx, cy, payload } = props
@@ -227,13 +227,13 @@ const PriceChart = ({ data = [] }) => {
                     cx={cx}
                     cy={cy}
                     r={r}
-                    fill={active ? "#059669" : "#4f46e5"}
-                    stroke="#fff"
+                    fill={active ? "hsl(var(--chart-2))" : "hsl(var(--chart-1))"}
+                    stroke="hsl(var(--surface))"
                     strokeWidth={active ? 2 : 1.5}
                   />
                 )
               }}
-              activeDot={{ r: 6, fill: "#4f46e5", stroke: "#fff", strokeWidth: 2 }}
+              activeDot={{ r: 6, fill: "hsl(var(--chart-1))", stroke: "hsl(var(--surface))", strokeWidth: 2 }}
               isAnimationActive={chartData.length <= 24}
             />
           </ComposedChart>

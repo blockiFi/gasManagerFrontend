@@ -11,7 +11,7 @@ import {
 } from "recharts"
 import { formatCurrency } from "@/lib/utils"
 
-const axisTick = { fill: "#64748b", fontSize: 12 }
+const axisTick = { fill: "hsl(var(--muted-foreground))", fontSize: 12 }
 
 /** Dotted stroke for projected segments (round caps read as dots in SVG). */
 const PROJECTION_DOT_PATTERN = "2 7"
@@ -73,7 +73,7 @@ export default function DoubleLineChart({
   xKey,
   y1Key,
   toolTipTitle,
-  stroke = "#4f46e5",
+  stroke = "hsl(var(--chart-1))",
   projected,
   y2Key = null,
   name2 = null,
@@ -122,12 +122,12 @@ export default function DoubleLineChart({
     <div className="relative h-[360px] w-full sm:h-[400px]">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={salesData} margin={{ top: 8, right: 16, left: 4, bottom: 8 }}>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--chart-grid))" />
           <XAxis
             dataKey={xKey}
             tick={axisTick}
             tickLine={false}
-            axisLine={{ stroke: "#e2e8f0" }}
+            axisLine={{ stroke: "hsl(var(--chart-grid))" }}
             tickFormatter={(date) => {
               if (/^Q[1-4]\s\d{4}$/.test(date)) return date
               if (/^\d{4}$/.test(date)) return date
@@ -145,14 +145,14 @@ export default function DoubleLineChart({
           <YAxis
             tick={axisTick}
             tickLine={false}
-            axisLine={{ stroke: "#e2e8f0" }}
+            axisLine={{ stroke: "hsl(var(--chart-grid))" }}
             tickFormatter={(value) => `${Number(value).toLocaleString()}`}
           />
           <Tooltip content={<CustomTooltip name={toolTipTitle} projected={projected} />} />
           <Legend
             verticalAlign="top"
             height={36}
-            wrapperStyle={{ fontSize: 12, color: "#64748b", paddingBottom: 8 }}
+            wrapperStyle={{ fontSize: 12, color: "hsl(var(--muted-foreground))", paddingBottom: 8 }}
           />
           <Line
             type="monotone"
@@ -186,7 +186,7 @@ export default function DoubleLineChart({
                 strokeWidth={2.5}
                 strokeDasharray={PROJECTION_DOT_PATTERN}
                 strokeLinecap="round"
-                dot={{ fill: stroke, r: 5, strokeWidth: 2, stroke: "#fff" }}
+                dot={{ fill: stroke, r: 5, strokeWidth: 2, stroke: "hsl(var(--surface))" }}
                 connectNulls={false}
               />
             </>

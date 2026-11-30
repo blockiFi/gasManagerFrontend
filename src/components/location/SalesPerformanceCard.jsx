@@ -82,7 +82,7 @@ const SalesPerformanceCard = ({ initialSalesData }) => {
           />
         ) : (
           <DoubleLineChart
-            stroke="#d81b60"
+            stroke="hsl(var(--chart-4))"
             _SalesData={salesDataState}
             xKey="group"
             y1Key="totalSalesKg"
