@@ -1,5 +1,7 @@
 "use client";
 
+import { FileDrop } from "@/components/ui/file-drop"
+import { EmptyState, } from "@/components/patterns/States"
 import { NativeSelect } from "@/components/ui/select"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DatePickerField } from "@/components/ui/date-picker-field";
@@ -71,10 +73,6 @@ const newRow = () => ({
   status: "pending",
   error: null,
 });
-
-const fileInputClass = cn(
-  "flex h-10 w-full cursor-pointer rounded-md border border-dashed border-slate-300 bg-slate-50/80 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-indigo-700 hover:border-slate-400 hover:bg-slate-50"
-);
 
 function statusBadge(status) {
   const map = {
@@ -298,7 +296,7 @@ export default function BulkAddSales({ dispensers = {} }) {
             closingOcrFailed: true,
           };
           toast.error(
-            `Image ${i + 1}: OCR failed — use Retry AI or enter values manually.`
+            `Image ${i + 1}: OCR failed — use Read again or enter values manually.`
           );
         }
       }
@@ -547,13 +545,7 @@ export default function BulkAddSales({ dispensers = {} }) {
 
   if (!list.length) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/80 px-4 py-10 text-center">
-        <div className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-slate-100 text-slate-500">
-          <Fuel className="h-6 w-6" aria-hidden />
-        </div>
-        <p className="text-sm font-medium text-slate-800">No dispensers for this location</p>
-        <p className="mt-1 max-w-xs text-xs text-slate-500">Add a dispenser first to use bulk entry.</p>
-      </div>
+      <EmptyState icon={Fuel} title="No pumps at this location" description="Add a pump first to use bulk entry." />
     );
   }
 
@@ -590,7 +582,7 @@ export default function BulkAddSales({ dispensers = {} }) {
         </p>
       </div>
 
-      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="space-y-3 rounded-lg border border-border p-4">
         <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
           <Upload className="h-4 w-4 text-indigo-600" aria-hidden />
           Bulk from closing images
@@ -612,12 +604,9 @@ export default function BulkAddSales({ dispensers = {} }) {
         </div>
         <div className="space-y-1.5">
           <Label className="text-xs font-medium text-slate-600">Closing images (multi-select)</Label>
-          <Input
-            type="file"
-            accept="image/*"
+          <FileDrop
             multiple
             disabled={running || bulkMultiLoading}
-            className={fileInputClass}
             onChange={handleMultiClosingImages}
           />
         </div>
@@ -643,7 +632,7 @@ export default function BulkAddSales({ dispensers = {} }) {
         </Button>
       </div>
 
-      <div className="max-h-[min(52vh,480px)] space-y-4 overflow-y-auto pr-1">
+      <div className="space-y-4">
         {rows.map((row, index) => {
           const locked = row.status === "saved";
           const busy =
@@ -658,7 +647,7 @@ export default function BulkAddSales({ dispensers = {} }) {
           return (
             <div
               key={row.key}
-              className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/40 p-4 shadow-sm"
+              className="space-y-4 rounded-lg border border-border bg-surface p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <div className="flex flex-wrap items-center gap-2">
@@ -728,10 +717,7 @@ export default function BulkAddSales({ dispensers = {} }) {
               {index === 0 && requiresOpeningReadings && (
                 <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
                   <Label className="text-sm font-medium text-slate-800">Opening meter (row 1 only)</Label>
-                  <Input
-                    type="file"
-                    accept="image/*"
-                    className={fileInputClass}
+                  <FileDrop
                     disabled={locked || busyOpen}
                     onChange={(e) => {
                       const f = e.target.files?.[0];
@@ -754,7 +740,7 @@ export default function BulkAddSales({ dispensers = {} }) {
                       <Input
                         type="number"
                         step="0.0001"
-                        className="border-slate-200"
+                        className="num"
                         disabled={locked}
                         value={row.opening_kg || ""}
                         onChange={(e) =>
@@ -769,7 +755,7 @@ export default function BulkAddSales({ dispensers = {} }) {
                       <Input
                         type="number"
                         step="0.0001"
-                        className="border-slate-200"
+                        className="num"
                         disabled={locked}
                         value={row.opening_sales || ""}
                         onChange={(e) =>
@@ -800,7 +786,7 @@ export default function BulkAddSales({ dispensers = {} }) {
                       ) : (
                         <RefreshCw className="h-3.5 w-3.5" aria-hidden />
                       )}
-                      Retry AI
+                      Read again
                     </Button>
                   ) : null}
                 </div>
@@ -809,10 +795,7 @@ export default function BulkAddSales({ dispensers = {} }) {
                     AI could not read this image. Upload a new closing image or enter {label} and amount manually.
                   </p>
                 ) : null}
-                <Input
-                  type="file"
-                  accept="image/*"
-                  className={fileInputClass}
+                <FileDrop
                   disabled={locked || busy}
                   onChange={(e) => {
                     const f = e.target.files?.[0];
@@ -835,7 +818,7 @@ export default function BulkAddSales({ dispensers = {} }) {
                     <Input
                       type="number"
                       step="0.0001"
-                      className="border-slate-200"
+                      className="num"
                       disabled={locked}
                       value={row.closing_kg || ""}
                       onChange={(e) =>
@@ -848,7 +831,7 @@ export default function BulkAddSales({ dispensers = {} }) {
                     <Input
                       type="number"
                       step="0.0001"
-                      className="border-slate-200"
+                      className="num"
                       disabled={locked}
                       value={row.closing_sales || ""}
                       onChange={(e) =>
@@ -863,19 +846,25 @@ export default function BulkAddSales({ dispensers = {} }) {
         })}
       </div>
 
+      <div className="sticky bottom-16 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:bottom-0">
+        <p className="num text-sm text-muted-foreground" aria-live="polite">
+          {rows.filter((r) => r.status === "saved").length} of {rows.length} {rows.length === 1 ? "row" : "rows"} saved
+        </p>
       <Button
         type="button"
-        className="w-full gap-2 bg-indigo-600 hover:bg-indigo-700 sm:w-auto sm:min-w-[220px]"
+        size="lg"
+        className="w-full sm:w-auto sm:min-w-[220px]"
         disabled={running || bulkMultiLoading || allSaved}
+        loading={running}
         onClick={saveSequential}
       >
-        {running ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
         {rows.some((r) => r.status === "failed")
           ? "Continue from failed row"
           : rows.every((r) => r.status === "saved")
             ? "All rows saved"
-            : "Save all sequentially"}
+            : "Save all rows in order"}
       </Button>
+      </div>
 
       <PriceOverrideDialog
         open={overrideDialog.open}

@@ -1,11 +1,12 @@
 "use client"
 
+import { FileDrop } from "@/components/ui/file-drop"
+import { EmptyState, } from "@/components/patterns/States"
 import { NativeSelect } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { addSalesRecord, analyseImage } from "@/lib/request"
-import { cn } from "@/lib/utils"
 import { DatePickerField } from "@/components/ui/date-picker-field"
 import { Fuel, ImageUp, Loader2, Sparkles } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
@@ -16,10 +17,6 @@ import { toast } from "react-toastify"
 import useUnit from "@/hooks/useUnit"
 import { dispenserRequiresOpeningReadings } from "@/lib/dispenserLevel"
 import PriceOverrideDialog, { isPriceThresholdError } from "./PriceOverrideDialog"
-
-const fileInputClass = cn(
-  "flex h-10 w-full cursor-pointer rounded-md border border-dashed border-slate-300 bg-slate-50/80 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-indigo-700 hover:border-slate-400 hover:bg-slate-50"
-)
 
 // eslint-disable-next-line react/prop-types -- API payload `{ success, data }` from parent
 const AiAddSales = ({ dispensers = {} }) => {
@@ -176,13 +173,7 @@ const AiAddSales = ({ dispensers = {} }) => {
 
   if (!hasDispensers) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/80 px-4 py-10 text-center">
-        <div className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-slate-100 text-slate-500">
-          <Fuel className="h-6 w-6" aria-hidden />
-        </div>
-        <p className="text-sm font-medium text-slate-800">No dispensers for this location</p>
-        <p className="mt-1 max-w-xs text-xs text-slate-500">Add a dispenser first, then you can use AI-assisted entry.</p>
-      </div>
+      <EmptyState icon={Fuel} title="No pumps at this location" description="Add a pump first, then you can use AI-assisted entry." />
     )
   }
 
@@ -245,10 +236,7 @@ const AiAddSales = ({ dispensers = {} }) => {
             <p className="text-xs text-slate-500">
               Required after a dispenser reset or for the first sale. Enter 0 if the meter reads zero.
             </p>
-            <Input
-              type="file"
-              accept="image/*"
-              className={fileInputClass}
+            <FileDrop
               disabled={loading}
               onChange={(e) => {
                 handleOpeningFileChange(e)
@@ -270,7 +258,7 @@ const AiAddSales = ({ dispensers = {} }) => {
                 <Input
                   type="number"
                   step="0.0001"
-                  className="border-slate-200 shadow-sm"
+                  className="num"
                   value={openingKg}
                   onChange={(e) => setOpeningKg(e.target.value)}
                 />
@@ -280,7 +268,7 @@ const AiAddSales = ({ dispensers = {} }) => {
                 <Input
                   type="number"
                   step="0.0001"
-                  className="border-slate-200 shadow-sm"
+                  className="num"
                   value={openingSales}
                   onChange={(e) => setOpeningSales(e.target.value)}
                 />
@@ -299,10 +287,7 @@ const AiAddSales = ({ dispensers = {} }) => {
             Closing meter
           </div>
           <p className="text-xs text-slate-500">Always required—this defines the end of the sale period.</p>
-          <Input
-            type="file"
-            accept="image/*"
-            className={fileInputClass}
+          <FileDrop
             disabled={loading}
             onChange={(e) => {
               handleClosingFileChange(e)
@@ -325,7 +310,7 @@ const AiAddSales = ({ dispensers = {} }) => {
                 <Input
                   type="number"
                   step="0.0001"
-                  className="border-slate-200 shadow-sm"
+                  className="num"
                   value={closingKg}
                   onChange={(e) => setClosingKg(e.target.value)}
                 />
@@ -335,7 +320,7 @@ const AiAddSales = ({ dispensers = {} }) => {
                 <Input
                   type="number"
                   step="0.0001"
-                  className="border-slate-200 shadow-sm"
+                  className="num"
                   value={closingSales}
                   onChange={(e) => setClosingSales(e.target.value)}
                 />
@@ -355,7 +340,7 @@ const AiAddSales = ({ dispensers = {} }) => {
         </div>
 
         <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
-          <Button type="submit" disabled={loading} className="min-w-[140px] gap-2 bg-indigo-600 hover:bg-indigo-700">
+          <Button type="submit" disabled={loading} className="min-w-[140px] gap-2">
             {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
             {loading ? "Saving…" : "Save sale"}
           </Button>
