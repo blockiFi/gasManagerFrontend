@@ -48,7 +48,12 @@ const swatches = [
 
 /** Internal reference page for the design system. Only routed in development. */
 export default function DevUi() {
-  const [dark, setDark] = useState(document.documentElement.classList.contains("dark"))
+  // ?theme=dark lets the page be captured in dark mode without touching saved preferences.
+  const [dark, setDark] = useState(() => {
+    const forced = new URLSearchParams(window.location.search).get("theme")
+    if (forced) document.documentElement.classList.toggle("dark", forced === "dark")
+    return document.documentElement.classList.contains("dark")
+  })
   const toggleTheme = () => {
     document.documentElement.classList.toggle("dark")
     setDark((d) => !d)
