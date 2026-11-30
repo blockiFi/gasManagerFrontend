@@ -1,5 +1,7 @@
 import { StrictMode, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
+import '@fontsource-variable/geist'
+import '@fontsource-variable/geist-mono'
 import './index.css'
 import 'react-day-picker/dist/style.css'
 import { ToastContainer } from 'react-toastify';
@@ -28,6 +30,7 @@ const DispensersPage = lazy(() => import('./pages/Dispensers.jsx'))
 const SubscribePage = lazy(() => import('./pages/Subscribe.jsx'))
 const RolesPage = lazy(() => import('./pages/Roles.jsx'))
 const ImpersonatePage = lazy(() => import('./pages/Impersonate.jsx'))
+const DevUiPage = lazy(() => import('./pages/DevUi.jsx'))
 
 const router = createBrowserRouter([
   {
@@ -46,6 +49,8 @@ const router = createBrowserRouter([
         path: "impersonate",
         element: <ImpersonatePage />,
       },
+      // Design system reference. Development builds only.
+      ...(import.meta.env.DEV ? [{ path: "dev/ui", element: <DevUiPage /> }] : []),
       {
         path: "dashboard",
         element : <DashboardPage />,
