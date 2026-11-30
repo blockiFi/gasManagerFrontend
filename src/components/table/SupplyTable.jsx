@@ -30,6 +30,7 @@ import { format } from "date-fns"
 import { Label } from "@/components/ui/label"
 import { ListFilter, MapPin, Package, Search } from "lucide-react"
 import AddSupply from "../supply/AddSupply"
+import EditSupply from "../supply/EditSupply"
 import TransferSupply from "../supply/TransferSupply"
 import ConfirmSupply from "../supplier/ConfirmSupply"
 import CloseSupply from "../supplier/CloseSupply"
@@ -47,7 +48,7 @@ const getColumnLabels = (unitLabel) => ({
   rowNum: "#",
   id: "ID",
   locationName: "Location",
-  dispenserName: "Dispenser",
+  dispenserName: "Tank",
   quantity: `Qty (${unitLabel})`,
   amount: "Amount",
   supplierName: "Supplier",
@@ -60,7 +61,7 @@ const getColumnLabels = (unitLabel) => ({
   actions: "Actions",
 })
 
-const createColumns = (onSupplyUpdated, showLocationColumn, unitLabel) => [
+const createColumns = (onSupplyUpdated, showLocationColumn, unitLabel, tableContext) => [
   {
     id: "rowNum",
     header: "#",
@@ -93,15 +94,15 @@ const createColumns = (onSupplyUpdated, showLocationColumn, unitLabel) => [
     : []),
   {
     id: "dispenserName",
-    accessorFn: (row) => row.dispenser?.name ?? "",
-    header: "Dispenser",
+    accessorFn: (row) => row.tank?.name ?? row.dispenser?.name ?? "",
+    header: "Tank",
     cell: ({ row }) => (
       <div className="flex items-center gap-2.5">
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
           <Package className="h-3.5 w-3.5" aria-hidden />
         </span>
         <span className="max-w-[120px] truncate font-medium text-slate-900">
-          {row.original.dispenser?.name ?? "—"}
+          {row.original.tank?.name ?? row.original.dispenser?.name ?? "—"}
         </span>
       </div>
     ),
@@ -236,7 +237,16 @@ const createColumns = (onSupplyUpdated, showLocationColumn, unitLabel) => [
       const unlimited = isUnlimitedSupply(s)
       if (!supplied) {
         return (
-          <div onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+            <Can capability={CAPABILITIES.SUPPLY_ADD}>
+              <EditSupply
+                supply={s}
+                business_id={tableContext.business_id}
+                locations={tableContext.locations}
+                suppliers={tableContext.suppliers}
+                onSuccess={onSupplyUpdated}
+              />
+            </Can>
             <Can capability={CAPABILITIES.SUPPLY_MANAGE}>
               <ConfirmSupply supply={s} onSuccess={onSupplyUpdated} />
             </Can>
@@ -311,8 +321,13 @@ const SupplyTable = ({
   const [selectedSupply, setSelectedSupply] = useState(null)
 
   const columns = useMemo(
-    () => createColumns(onSupplyUpdated, !embedded, label),
-    [onSupplyUpdated, embedded, label],
+    () =>
+      createColumns(onSupplyUpdated, !embedded, label, {
+        business_id,
+        locations,
+        suppliers,
+      }),
+    [onSupplyUpdated, embedded, label, business_id, locations, suppliers],
   )
   const columnLabels = useMemo(() => getColumnLabels(label), [label])
 
@@ -332,7 +347,7 @@ const SupplyTable = ({
       const original = row.original
       const q = String(filterValue).toLowerCase()
       const loc = (original.location?.name ?? "").toLowerCase()
-      const disp = (original.dispenser?.name ?? "").toLowerCase()
+      const disp = (original.tank?.name ?? original.dispenser?.name ?? "").toLowerCase()
       const sup = (original.supplier?.name ?? "").toLowerCase()
       return loc.includes(q) || disp.includes(q) || sup.includes(q)
     },
@@ -357,6 +372,9 @@ const SupplyTable = ({
         onOpenChange={setDetailsOpen}
         supply={selectedSupply}
         businessId={business_id}
+        locations={locations}
+        suppliers={suppliers}
+        onSupplyUpdated={onSupplyUpdated}
       />
 
       <div
@@ -371,7 +389,7 @@ const SupplyTable = ({
           />
           <Input
             id="supply-search"
-            placeholder="Search dispenser or supplier…"
+            placeholder="Search tank or supplier…"
             value={globalFilter}
             onChange={(e) => setGlobalFilter(e.target.value)}
             className="h-10 border-slate-200 bg-white pl-9 text-sm shadow-sm placeholder:text-slate-400"

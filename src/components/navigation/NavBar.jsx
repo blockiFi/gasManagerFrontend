@@ -50,6 +50,7 @@ const NavBar = ({ mobileMenuOpen = false, onToggleMobileMenu }) => {
 
   const signOut = () => {
     localStorage.removeItem("authToken")
+    sessionStorage.removeItem("impersonation")
     window.location.href = "/"
   }
 

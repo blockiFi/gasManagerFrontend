@@ -57,13 +57,46 @@ export function getDispenserSales(dispenser) {
   return Array.isArray(raw) ? raw : []
 }
 
+function meterResetMs(dispenser) {
+  const resetAt = dispenser?.meter_reset_at
+  if (!resetAt) return null
+  const ms = new Date(resetAt).getTime()
+  return Number.isFinite(ms) ? ms : null
+}
+
+/**
+ * Sales recorded after the dispenser's meter reset boundary (if any).
+ * @param {object} dispenser
+ * @returns {Array<object>}
+ */
+export function getSalesAfterMeterReset(dispenser) {
+  const sales = getDispenserSales(dispenser)
+  const resetMs = meterResetMs(dispenser)
+  if (resetMs === null) return sales
+
+  return sales.filter((sale) => {
+    const created = sale?.created_at ? new Date(sale.created_at).getTime() : null
+    if (created === null) return false
+    return created > resetMs
+  })
+}
+
+/**
+ * True when the next sale must include opening readings (no prior sale after reset).
+ * @param {object} dispenser
+ * @returns {boolean}
+ */
+export function dispenserRequiresOpeningReadings(dispenser) {
+  return getSalesAfterMeterReset(dispenser).length === 0
+}
+
 /**
  * Most recent sale for a dispenser (by sales_date, then id).
  * @param {object} dispenser
  * @returns {object | null}
  */
 export function getLastSale(dispenser) {
-  const sales = getDispenserSales(dispenser)
+  const sales = getSalesAfterMeterReset(dispenser)
   if (sales.length === 0) return null
   return [...sales].sort((a, b) => {
     const da = new Date(a.sales_date ?? 0).getTime()
@@ -130,10 +163,10 @@ export function mergeTankIntoDispenser(dispenser, tankOverride) {
     tank,
     tank_id: tank.id ?? dispenser.tank_id,
     tank_name: tank.name,
-    capacity: tank.capacity,
+    capacity: tank.capacity ?? dispenser.capacity,
     current_level: tank.current_level,
     prev_level: tank.prev_level,
-    empty_sale: tank.empty_sale,
+    empty_sale: tank.empty_sale ?? dispenser.empty_sale,
   }
 }
 
@@ -161,10 +194,10 @@ export function groupStationsByTank(dispensers, tanks = []) {
         ({
           id: dispenser.tank_id,
           name: getTankLabel(dispenser),
-          capacity: dispenser.capacity,
-          current_level: dispenser.current_level,
-          prev_level: dispenser.prev_level,
-          empty_sale: dispenser.empty_sale,
+          capacity: tankFromDispenser?.capacity ?? dispenser.capacity,
+          current_level: tankFromDispenser?.current_level ?? "0",
+          prev_level: tankFromDispenser?.prev_level ?? "0",
+          empty_sale: tankFromDispenser?.empty_sale ?? dispenser.empty_sale,
           location_id: dispenser.location_id,
           business_id: dispenser.business_id,
         })

@@ -13,6 +13,8 @@ import { useSelector } from "react-redux"
 import { useLocation, useNavigate } from "react-router-dom"
 import { toast } from "react-toastify"
 import useUnit from "@/hooks/useUnit"
+import { dispenserRequiresOpeningReadings } from "@/lib/dispenserLevel"
+import PriceOverrideDialog, { isPriceThresholdError } from "./PriceOverrideDialog"
 
 const selectClass = cn(
   "flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm",
@@ -38,7 +40,7 @@ const AiAddSales = ({ dispensers = {} }) => {
   const [loading, setLoading] = useState(false)
   const [startDate, setStartDate] = useState(new Date())
   const [selectedDispenser, setSelectedDispenser] = useState(() => String(list[0]?.id ?? ""))
-  const [hasOpeningSales, setHasOpeningSales] = useState(false)
+  const [requiresOpeningReadings, setRequiresOpeningReadings] = useState(true)
   const [openingFile, setOpeningFile] = useState(null)
   const [closingFile, setClosingFile] = useState(null)
   const [openingKg, setOpeningKg] = useState(0)
@@ -46,6 +48,12 @@ const AiAddSales = ({ dispensers = {} }) => {
   const [closingKg, setClosingKg] = useState(0)
   const [closingSales, setClosingSales] = useState(0)
   const [error, setError] = useState(null)
+  const [overrideDialog, setOverrideDialog] = useState({
+    open: false,
+    payload: null,
+    errors: [],
+  })
+  const [overrideLoading, setOverrideLoading] = useState(false)
 
   const {
     register,
@@ -58,7 +66,7 @@ const AiAddSales = ({ dispensers = {} }) => {
   useEffect(() => {
     if (!list.length) return
     const d = list.find((x) => String(x.id) === String(selectedDispenser))
-    setHasOpeningSales((d?.sales?.length ?? 0) > 0)
+    setRequiresOpeningReadings(d ? dispenserRequiresOpeningReadings(d) : true)
   }, [list, selectedDispenser])
 
   const handleOpeningFileChange = async (e) => {
@@ -105,35 +113,48 @@ const AiAddSales = ({ dispensers = {} }) => {
     setError(null)
     if (!hasDispensers) return
 
-    if (!hasOpeningSales) {
-      if (Number(openingKg) === 0 || Number(openingSales) === 0) {
-        setError("Upload an opening meter image first (or use manual entry).")
-        return
-      }
-    }
-
     if (Number(closingKg) === 0 || Number(closingSales) === 0) {
       setError("Upload a closing meter image first.")
       return
     }
 
     setLoading(true)
-    data.sales_date = startDate
-    data.business_id = list[0].business_id
-    data.location_id = list[0].location_id
-    data.closing_kg = closingKg
-    data.closing_sales = closingSales
-    if (!hasOpeningSales) {
-      data.opening_kg = openingKg
-      data.opening_sales = openingSales
-    } else {
-      data.opening_kg = 0
-      data.opening_sales = 0
+    const payload = {
+      ...data,
+      sales_date: startDate,
+      business_id: list[0].business_id,
+      location_id: list[0].location_id,
+      closing_kg: closingKg,
+      closing_sales: closingSales,
+      opening_kg: requiresOpeningReadings ? openingKg : 0,
+      opening_sales: requiresOpeningReadings ? openingSales : 0,
     }
 
-    const res = await addSalesRecord(token, data)
+    const res = await addSalesRecord(token, payload)
     setLoading(false)
     if (res.success) {
+      toast.success("Sale added successfully")
+      navigate(location.pathname, { replace: true })
+    } else if (isPriceThresholdError(res)) {
+      setOverrideDialog({ open: true, payload, errors: res.error || [] })
+    } else {
+      toast.error("Could not add sale. Check readings and try again.")
+      if (Array.isArray(res.error)) {
+        res.error.forEach((msg) => toast.error(msg))
+      }
+    }
+  }
+
+  const handleOverrideConfirm = async () => {
+    if (!overrideDialog.payload) return
+    setOverrideLoading(true)
+    const res = await addSalesRecord(token, {
+      ...overrideDialog.payload,
+      override_price: true,
+    })
+    setOverrideLoading(false)
+    if (res.success) {
+      setOverrideDialog({ open: false, payload: null, errors: [] })
       toast.success("Sale added successfully")
       navigate(location.pathname, { replace: true })
     } else {
@@ -141,6 +162,7 @@ const AiAddSales = ({ dispensers = {} }) => {
       if (Array.isArray(res.error)) {
         res.error.forEach((msg) => toast.error(msg))
       }
+      setOverrideDialog({ open: false, payload: null, errors: [] })
     }
   }
 
@@ -219,13 +241,15 @@ const AiAddSales = ({ dispensers = {} }) => {
           ) : null}
         </div>
 
-        {!hasOpeningSales ? (
+        {requiresOpeningReadings ? (
           <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/50 p-4">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
               <ImageUp className="h-4 w-4 text-slate-500" aria-hidden />
               Opening meter
             </div>
-            <p className="text-xs text-slate-500">Required for the first sale on this dispenser.</p>
+            <p className="text-xs text-slate-500">
+              Required after a dispenser reset or for the first sale. Enter 0 if the meter reads zero.
+            </p>
             <Input
               type="file"
               accept="image/*"
@@ -245,34 +269,32 @@ const AiAddSales = ({ dispensers = {} }) => {
                 />
               </div>
             ) : null}
-            {Number(openingKg) > 0 && Number(openingSales) > 0 ? (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-medium text-slate-600">Opening {label}</Label>
-                  <Input
-                    type="number"
-                    step="0.0001"
-                    className="border-slate-200 shadow-sm"
-                    value={openingKg}
-                    onChange={(e) => setOpeningKg(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-medium text-slate-600">Opening sales (₦)</Label>
-                  <Input
-                    type="number"
-                    step="0.0001"
-                    className="border-slate-200 shadow-sm"
-                    value={openingSales}
-                    onChange={(e) => setOpeningSales(e.target.value)}
-                  />
-                </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-slate-600">Opening {label}</Label>
+                <Input
+                  type="number"
+                  step="0.0001"
+                  className="border-slate-200 shadow-sm"
+                  value={openingKg}
+                  onChange={(e) => setOpeningKg(e.target.value)}
+                />
               </div>
-            ) : null}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-slate-600">Opening sales (₦)</Label>
+                <Input
+                  type="number"
+                  step="0.0001"
+                  className="border-slate-200 shadow-sm"
+                  value={openingSales}
+                  onChange={(e) => setOpeningSales(e.target.value)}
+                />
+              </div>
+            </div>
           </div>
         ) : (
           <p className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
-            This dispenser already has sales—opening readings come from the last recorded sale.
+            Opening readings come from the last recorded sale on this dispenser.
           </p>
         )}
 
@@ -344,6 +366,19 @@ const AiAddSales = ({ dispensers = {} }) => {
           </Button>
         </div>
       </form>
+
+      <PriceOverrideDialog
+        open={overrideDialog.open}
+        onOpenChange={(open) => {
+          if (!open && !overrideLoading) {
+            setOverrideDialog({ open: false, payload: null, errors: [] })
+          }
+        }}
+        errors={overrideDialog.errors}
+        locationId={list[0]?.location_id}
+        onConfirm={handleOverrideConfirm}
+        loading={overrideLoading}
+      />
     </div>
   )
 }

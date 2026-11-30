@@ -6,6 +6,7 @@ import HeaderCard from "@/components/HeaderCard"
 import OverviewStats from "@/components/overview/OverviewStats"
 import { CAPABILITIES } from "@/lib/permissions"
 import usePermissions from "@/hooks/usePermissions"
+import { mergeTankIntoDispenser } from "@/lib/dispenserLevel"
 import React, { useEffect, useMemo } from "react"
 import { useDispatch, useSelector } from "react-redux"
 import { useLoaderData, useLocation } from "react-router-dom"
@@ -68,15 +69,19 @@ const Locations = () => {
             activeDispensersCount += loc.dispensers.filter((d) => d.active === 1).length
             loc.totalDispenserCapacity = loc.dispensers.reduce((sum, dispenser) => {
               if (dispenser.active === 1) {
-                return sum + (Number(dispenser.capacity) || 0)
+                const view = mergeTankIntoDispenser(dispenser)
+                return sum + (Number(view.capacity) || 0)
               }
               return sum
             }, 0)
+            const seenTankIds = new Set()
             loc.tatalAvailable = loc.dispensers.reduce((sum, dispenser) => {
-              if (dispenser.active === 1) {
-                return sum + (Number(dispenser.current_level) || 0)
-              }
-              return sum
+              if (dispenser.active !== 1) return sum
+              const view = mergeTankIntoDispenser(dispenser)
+              const tankId = String(view.tank_id ?? view.tank?.id ?? "")
+              if (!tankId || seenTankIds.has(tankId)) return sum
+              seenTankIds.add(tankId)
+              return sum + (Number(view.current_level) || 0)
             }, 0)
           } else {
             loc.totalDispenserCapacity = 0

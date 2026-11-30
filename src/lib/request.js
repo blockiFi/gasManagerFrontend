@@ -1,6 +1,6 @@
 import store from '../store/index';
 import axios from './axios';
-import { setToken, setUser ,setUserBusiness, setSubscription, setPermissions, setUnit } from '@/store/AuthenticationSlice';
+import { setToken, setUser ,setUserBusiness, setSubscription, setPermissions, setUnit, clearAuth } from '@/store/AuthenticationSlice';
 import { normalizeUnit } from '@/lib/unit';
 
 export const LoadSettingsData = async () => {
@@ -153,7 +153,10 @@ export const AuthenticateUser = async () => {
         return false;
     }
 
-    if(!state.authentication.authenticated){
+    const needsSession = !state.authentication.authenticated || state.authentication.token !== token;
+
+    if (needsSession) {
+        store.dispatch(clearAuth());
         const user = await getUser(token);
         const userBusiness =  await getUserBusiness(token);
         if(user.success && userBusiness.success){
@@ -167,6 +170,8 @@ export const AuthenticateUser = async () => {
             ]);
             return true;
         }
+        store.dispatch(clearAuth());
+        localStorage.removeItem('authToken');
         return false;
     }
 
@@ -215,7 +220,8 @@ try {
   } catch (error) {
    console.log(error)
    return { success : false,
-      error: error.response.data.errors || ["Error getting data"]}
+      error: error.response.data.errors || ["Error getting data"],
+      errorType: error.response?.data?.error_type ?? null}
   
   }
  }
@@ -817,6 +823,20 @@ export const getSupplyDetails = async (token, business_id, supply_id) => {
       success: false,
       error: error?.response?.data?.errors?.[0] ?? "Could not load supply details.",
     }
+  }
+}
+
+export const updatePendingSupply = async (token, payload) => {
+  try {
+    const res = await axios.post("api/business/supply/update_business_supply", payload, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    if (res.status === 200 && res.data?.code === 200) {
+      return { success: true, data: res.data.data, message: res.data.message }
+    }
+    return { success: false, error: res.data?.errors?.[0] ?? "Could not update supply." }
+  } catch (e) {
+    return { success: false, error: e?.response?.data?.errors?.[0] ?? "Could not update supply." }
   }
 }
 

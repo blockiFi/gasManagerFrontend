@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import axios from "@/lib/axios"
+import { addSalesRecord } from "@/lib/request"
 import { cn } from "@/lib/utils"
 import { DatePickerField } from "@/components/ui/date-picker-field"
 import { Fuel, Loader2, PlusCircle, RefreshCw } from "lucide-react"
@@ -36,6 +36,7 @@ function fieldBlock(label, hint, error, children) {
 }
 
 import useUnit from "@/hooks/useUnit"
+import PriceOverrideDialog, { isPriceThresholdError } from "./PriceOverrideDialog"
 
 // eslint-disable-next-line react/prop-types -- API payload `{ success, data }` from parent
 const AddSales = ({ dispensers = {} }) => {
@@ -54,6 +55,12 @@ const AddSales = ({ dispensers = {} }) => {
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(null)
   const [error, setError] = useState(null)
+  const [overrideDialog, setOverrideDialog] = useState({
+    open: false,
+    payload: null,
+    errors: [],
+  })
+  const [overrideLoading, setOverrideLoading] = useState(false)
 
   const list = Array.isArray(dispensers?.data) ? dispensers.data : []
   const hasDispensers = dispensers?.success === true && list.length > 0
@@ -68,24 +75,51 @@ const AddSales = ({ dispensers = {} }) => {
   const onSubmit = async (data) => {
     if (!hasDispensers) return
     setError(null)
-    data.sales_date = startDate
-    data.business_id = list[0].business_id
-    data.location_id = list[0].location_id
+    const payload = {
+      ...data,
+      sales_date: startDate,
+      business_id: list[0].business_id,
+      location_id: list[0].location_id,
+    }
     setLoading(true)
     try {
-      const responce = await axios.post("api/business/location/add_sales", data, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
+      const responce = await addSalesRecord(token, payload)
       setLoading(false)
-      if (responce.status) {
+      if (responce.success) {
         setSuccess("Sale added successfully.")
         navigate(location.pathname, { replace: true })
+      } else if (isPriceThresholdError(responce)) {
+        setOverrideDialog({ open: true, payload, errors: responce.error || [] })
       } else {
-        setError("Could not add sale. Check the values and try again.")
+        const msg = Array.isArray(responce.error)
+          ? responce.error.join(" ")
+          : "Could not add sale. Check the values and try again."
+        setError(msg)
       }
     } catch {
       setLoading(false)
       setError("Could not add sale. Check the values and try again.")
+    }
+  }
+
+  const handleOverrideConfirm = async () => {
+    if (!overrideDialog.payload) return
+    setOverrideLoading(true)
+    const responce = await addSalesRecord(token, {
+      ...overrideDialog.payload,
+      override_price: true,
+    })
+    setOverrideLoading(false)
+    if (responce.success) {
+      setOverrideDialog({ open: false, payload: null, errors: [] })
+      setSuccess("Sale added successfully.")
+      navigate(location.pathname, { replace: true })
+    } else {
+      const msg = Array.isArray(responce.error)
+        ? responce.error.join(" ")
+        : "Could not add sale. Check the values and try again."
+      setError(msg)
+      setOverrideDialog({ open: false, payload: null, errors: [] })
     }
   }
 
@@ -154,7 +188,7 @@ const AddSales = ({ dispensers = {} }) => {
         <div className="grid gap-4 sm:grid-cols-2">
           {fieldBlock(
             "Opening sales (₦)",
-            null,
+            "After a dispenser reset, enter fresh opening readings (0 is allowed).",
             errors.opening_sales?.type === "required" ? "Required" : null,
             <Input
               type="number"
@@ -178,7 +212,7 @@ const AddSales = ({ dispensers = {} }) => {
           )}
           {fieldBlock(
             `Opening ${label}`,
-            null,
+            "After a dispenser reset, enter fresh opening readings (0 is allowed).",
             errors.opening_kg?.type === "required" ? "Required" : null,
             <Input
               type="number"
@@ -220,6 +254,19 @@ const AddSales = ({ dispensers = {} }) => {
           </Button>
         </div>
       </form>
+
+      <PriceOverrideDialog
+        open={overrideDialog.open}
+        onOpenChange={(open) => {
+          if (!open && !overrideLoading) {
+            setOverrideDialog({ open: false, payload: null, errors: [] })
+          }
+        }}
+        errors={overrideDialog.errors}
+        locationId={list[0]?.location_id}
+        onConfirm={handleOverrideConfirm}
+        loading={overrideLoading}
+      />
     </div>
   )
 }

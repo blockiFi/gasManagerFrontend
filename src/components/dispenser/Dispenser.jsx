@@ -1,6 +1,7 @@
 /* eslint-disable react/prop-types -- dispenser is API model shape */
 import DispenserData from "./DispenserData"
 import ViewDispenser from "./ViewDispenser"
+import ResetDispenser from "../sales/ResetDispenser"
 import MeterPanel from "./MeterPanel"
 import Can from "@/components/Auth/Can"
 import { CAPABILITIES } from "@/lib/permissions"
@@ -29,7 +30,10 @@ const Dispenser = ({ dispenser }) => {
 
       <div className="mt-4 flex flex-1 flex-col gap-3">
         <MeterPanel dispenser={dispenser} />
-        <div className="mt-auto pt-1">
+        <div className="mt-auto flex flex-col gap-2 pt-1">
+          <Can capability={CAPABILITIES.SALES_RESET_DISPENSER} locationId={dispenser.location_id}>
+            <ResetDispenser dispenser={dispenser} />
+          </Can>
           <Can capability={CAPABILITIES.DISPENSER_MANAGE}>
             <ViewDispenser dispenser={dispenser} triggerVariant="ghost" />
           </Can>

@@ -1,4 +1,5 @@
 import AddSupply from "@/components/supply/AddSupply"
+import OpenLocationLink from "@/components/location/OpenLocationLink"
 import LocationSupply from "@/components/supply/LocationSupply"
 import Can from "@/components/Auth/Can"
 import SupplyTable, {
@@ -304,7 +305,7 @@ const Supply = () => {
           </div>
           <h2 className="text-lg font-semibold text-slate-900">No locations yet</h2>
           <p className="mt-2 max-w-md text-sm text-slate-500">
-            Add a location from the dashboard, then log supply orders against dispensers and suppliers.
+            Add a location from the dashboard, then log supply orders against tanks and suppliers.
           </p>
         </div>
       ) : totals.total === 0 ? (
@@ -314,7 +315,7 @@ const Supply = () => {
           </div>
           <h2 className="text-lg font-semibold text-slate-900">No supplies yet</h2>
           <p className="mt-2 max-w-md text-sm text-slate-500">
-            Log a supply order against a location, dispenser, and supplier to track inventory and costs.
+            Log a supply order against a location, tank, and supplier to track inventory and costs.
           </p>
           <div className="mt-6">
             <Can capability={CAPABILITIES.SUPPLY_ADD}>
@@ -397,15 +398,18 @@ const Supply = () => {
                         ) : null}
                       </div>
                     </div>
-                    <Can capability={CAPABILITIES.SUPPLY_ADD}>
-                      <AddSupply
-                        business_id={business.id}
-                        locations={locationsResult}
-                        suppliers={suppliersResult}
-                        defaultLocationId={selectedSite.location.id}
-                        onSuccess={refreshSupplies}
-                      />
-                    </Can>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <OpenLocationLink locationId={selectedSite.location.id} />
+                      <Can capability={CAPABILITIES.SUPPLY_ADD}>
+                        <AddSupply
+                          business_id={business.id}
+                          locations={locationsResult}
+                          suppliers={suppliersResult}
+                          defaultLocationId={selectedSite.location.id}
+                          onSuccess={refreshSupplies}
+                        />
+                      </Can>
+                    </div>
                   </div>
 
                   <div className="mt-5 flex flex-wrap gap-2">

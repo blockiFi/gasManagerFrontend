@@ -27,6 +27,7 @@ const AnalyticsPage = lazy(() => import('./pages/Analytics.jsx'))
 const DispensersPage = lazy(() => import('./pages/Dispensers.jsx'))
 const SubscribePage = lazy(() => import('./pages/Subscribe.jsx'))
 const RolesPage = lazy(() => import('./pages/Roles.jsx'))
+const ImpersonatePage = lazy(() => import('./pages/Impersonate.jsx'))
 
 const router = createBrowserRouter([
   {
@@ -40,6 +41,10 @@ const router = createBrowserRouter([
       {
         path: "login",
         element: <HomePage />,
+      },
+      {
+        path: "impersonate",
+        element: <ImpersonatePage />,
       },
       {
         path: "dashboard",

@@ -37,6 +37,13 @@ import ViewReciept from "../sales/ViewReciept"
 import Can from "@/components/Auth/Can"
 import { CAPABILITIES } from "@/lib/permissions"
 import useUnit from "@/hooks/useUnit"
+import { getBusinessSettings } from "@/lib/request"
+import {
+  getSalePriceRowHighlight,
+  parseSalesPriceThreshold,
+  salePriceRowClassName,
+} from "@/lib/salesPriceHighlight"
+import { useSelector } from "react-redux"
 
 const money = (n) => `₦${formatCurrency(n)}`
 
@@ -238,9 +245,25 @@ export const buildDataTableColumns = (unitLabel) => [
 
 export default function DataTable({ data = [], dispensers, business: _business, locationId }) {
   const { label } = useUnit()
+  const token = useSelector((state) => state.authentication.token)
+  const businessId = useSelector((state) => state.authentication.business?.id)
+  const [priceThreshold, setPriceThreshold] = useState(0)
   const columns = useMemo(() => buildDataTableColumns(label), [label])
   const columnLabels = useMemo(() => getColumnLabels(label), [label])
   const [reversedArray, setReversedArray] = useState([])
+
+  useEffect(() => {
+    if (!token || !businessId) return
+    let cancelled = false
+    getBusinessSettings(token, businessId).then((res) => {
+      if (!cancelled && res.success) {
+        setPriceThreshold(parseSalesPriceThreshold(res.data))
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [token, businessId])
 
   useEffect(() => {
     setReversedArray([...data].reverse())
@@ -332,6 +355,17 @@ export default function DataTable({ data = [], dispensers, business: _business, 
         </div>
       </div>
 
+      <div className="flex flex-wrap gap-3 text-xs text-slate-600">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-6 rounded border border-amber-200 bg-amber-50" aria-hidden />
+          Avg price below sales price by up to ₦2
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-6 rounded border border-rose-200 bg-rose-50" aria-hidden />
+          Below sales price by more than allowed threshold (₦{formatCurrency(priceThreshold)})
+        </span>
+      </div>
+
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="max-h-[min(70vh,720px)] overflow-auto">
           <Table>
@@ -353,13 +387,22 @@ export default function DataTable({ data = [], dispensers, business: _business, 
             </TableHeader>
             <TableBody>
               {table.getRowModel().rows?.length ? (
-                table.getRowModel().rows.map((row, i) => (
+                table.getRowModel().rows.map((row, i) => {
+                  const listPrice = row.original.price?.price ?? row.original.price?.Price?.price
+                  const highlight = getSalePriceRowHighlight(
+                    row.original.average_price,
+                    listPrice,
+                    priceThreshold
+                  )
+                  const stripe = i % 2 === 1 ? "bg-slate-50/40" : "bg-white"
+                  return (
                   <TableRow
                     key={row.id}
                     data-state={row.getIsSelected() && "selected"}
-                    className={`border-slate-100 transition-colors hover:bg-slate-50/80 ${
-                      i % 2 === 1 ? "bg-slate-50/40" : "bg-white"
-                    }`}
+                    className={salePriceRowClassName(
+                      highlight,
+                      `border-slate-100 transition-colors hover:bg-slate-50/80 ${stripe}`
+                    )}
                   >
                     {row.getVisibleCells().map((cell) => (
                       <TableCell key={cell.id} className="px-3 py-2.5 align-middle text-sm">
@@ -367,7 +410,8 @@ export default function DataTable({ data = [], dispensers, business: _business, 
                       </TableCell>
                     ))}
                   </TableRow>
-                ))
+                  )
+                })
               ) : (
                 <TableRow>
                   <TableCell colSpan={columns.length} className="h-32 text-center text-sm text-slate-500">

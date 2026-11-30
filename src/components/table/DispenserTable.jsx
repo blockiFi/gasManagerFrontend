@@ -18,7 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { getDispenserFillPercent, getLastClosingReadings } from "@/lib/dispenserLevel"
+import { getDispenserFillPercent, getLastClosingReadings, mergeTankIntoDispenser } from "@/lib/dispenserLevel"
 import { ChevronDownIcon } from "@radix-ui/react-icons"
 import {
   flexRender,
@@ -88,15 +88,24 @@ const createColumns = (locationById, businessId, unitLabel) => [
   },
   {
     id: "level",
-    accessorFn: (row) => Number(row.current_level) || 0,
+    accessorFn: (row) => {
+      const view = mergeTankIntoDispenser(row)
+      return Number(view.current_level) || 0
+    },
     header: `Level (${unitLabel})`,
-    cell: ({ row }) => (
-      <span className="tabular-nums text-slate-700">{row.getValue("level")}</span>
-    ),
+    cell: ({ row }) => {
+      const view = mergeTankIntoDispenser(row.original)
+      return (
+        <span className="tabular-nums text-slate-700">{Number(view.current_level) || 0}</span>
+      )
+    },
   },
   {
     id: "fill",
-    accessorFn: (row) => getDispenserFillPercent(row.capacity, row.current_level),
+    accessorFn: (row) => {
+      const view = mergeTankIntoDispenser(row)
+      return getDispenserFillPercent(view.capacity, view.current_level)
+    },
     header: "Fill",
     cell: ({ row }) => {
       const pct = row.getValue("fill")

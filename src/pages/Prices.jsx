@@ -1,4 +1,5 @@
 import PriceChart from "@/components/charts/PriceChart"
+import OpenLocationLink from "@/components/location/OpenLocationLink"
 import LocationPrice from "@/components/price/LocationPrice"
 import SetPrice from "@/components/price/SetPrice"
 import Can from "@/components/Auth/Can"
@@ -282,9 +283,12 @@ const Prices = () => {
                         </span>
                       </p>
                     </div>
-                    <Can capability={CAPABILITIES.PRICE_SET}>
-                      <SetPrice location={selectedLocation} onSuccess={handlePriceUpdated} />
-                    </Can>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <OpenLocationLink locationId={selectedLocation.id} />
+                      <Can capability={CAPABILITIES.PRICE_SET}>
+                        <SetPrice location={selectedLocation} onSuccess={handlePriceUpdated} />
+                      </Can>
+                    </div>
                   </div>
 
                   <div className="mt-5 flex flex-wrap items-center gap-2">

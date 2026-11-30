@@ -13,6 +13,10 @@ import { format } from "date-fns"
 import { Loader2, Package, Truck, User } from "lucide-react"
 import { useSelector } from "react-redux"
 import useUnit from "@/hooks/useUnit"
+import Can from "@/components/Auth/Can"
+import ConfirmSupply from "@/components/supplier/ConfirmSupply"
+import EditSupply from "@/components/supply/EditSupply"
+import { CAPABILITIES } from "@/lib/permissions"
 
 const Stat = ({ label, value, tone = "default" }) => {
   const toneClass =
@@ -38,7 +42,15 @@ function safeDate(raw) {
   return d
 }
 
-export default function SupplyDetailsModal({ open, onOpenChange, supply, businessId }) {
+export default function SupplyDetailsModal({
+  open,
+  onOpenChange,
+  supply,
+  businessId,
+  locations,
+  suppliers,
+  onSupplyUpdated,
+}) {
   const { label } = useUnit()
   const token = useSelector((state) => state.authentication.token)
   const [loading, setLoading] = useState(false)
@@ -260,6 +272,35 @@ export default function SupplyDetailsModal({ open, onOpenChange, supply, busines
                 </table>
               </div>
             </div>
+
+            {!header?.supplied && !header?.unlimited ? (
+              <div className="flex flex-wrap items-center justify-end gap-2 rounded-2xl border border-amber-200 bg-amber-50/60 px-5 py-4">
+                <p className="mr-auto text-sm text-amber-900">
+                  This supply is pending delivery. Edit the order or confirm when gas arrives.
+                </p>
+                <Can capability={CAPABILITIES.SUPPLY_ADD}>
+                  <EditSupply
+                    supply={details?.supply ?? supply}
+                    business_id={businessId}
+                    locations={locations}
+                    suppliers={suppliers}
+                    onSuccess={() => {
+                      onSupplyUpdated?.()
+                      onOpenChange(false)
+                    }}
+                  />
+                </Can>
+                <Can capability={CAPABILITIES.SUPPLY_MANAGE}>
+                  <ConfirmSupply
+                    supply={details?.supply ?? supply}
+                    onSuccess={() => {
+                      onSupplyUpdated?.()
+                      onOpenChange(false)
+                    }}
+                  />
+                </Can>
+              </div>
+            ) : null}
           </div>
         )}
       </DialogContent>

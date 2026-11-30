@@ -21,6 +21,8 @@ import { useSelector } from "react-redux";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { addSalesRecord, analyseImage } from "@/lib/request";
+import { dispenserRequiresOpeningReadings } from "@/lib/dispenserLevel";
+import PriceOverrideDialog, { isPriceThresholdError } from "./PriceOverrideDialog";
 import useUnit from "@/hooks/useUnit";
 
 const rowKey = () =>
@@ -122,13 +124,21 @@ export default function BulkAddSales({ dispensers = {} }) {
   const [running, setRunning] = useState(false);
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
+  const overrideResolverRef = useRef(null);
+  const [overrideDialog, setOverrideDialog] = useState({
+    open: false,
+    errors: [],
+    rowIndex: null,
+  });
 
   const activeDispenser = useMemo(
     () => list.find((d) => String(d.id) === String(selectedDispenserId)),
     [list, selectedDispenserId]
   );
 
-  const hasOpeningSales = activeDispenser?.sales?.length > 0;
+  const requiresOpeningReadings = activeDispenser
+    ? dispenserRequiresOpeningReadings(activeDispenser)
+    : true;
 
   useEffect(() => {
     return () => {
@@ -410,7 +420,7 @@ export default function BulkAddSales({ dispensers = {} }) {
       closing_sales: Number(row.closing_sales),
       sales_date: toYmd(row.sales_date),
     };
-    if (rowIndex === 0 && !hasOpeningSales) {
+    if (rowIndex === 0 && requiresOpeningReadings) {
       payload.opening_kg = Number(row.opening_kg);
       payload.opening_sales = Number(row.opening_sales);
     } else {
@@ -442,10 +452,10 @@ export default function BulkAddSales({ dispensers = {} }) {
         );
         return false;
       }
-      if (i === 0 && !hasOpeningSales) {
-        if (Number(r.opening_kg) <= 0 || Number(r.opening_sales) <= 0) {
+      if (i === 0 && requiresOpeningReadings) {
+        if (Number(r.opening_kg) < 0 || Number(r.opening_sales) < 0) {
           toast.error(
-            `Row ${i + 1}: opening ${label} and opening sales are required (first sale for this dispenser).`
+            `Row ${i + 1}: opening ${label} and opening sales cannot be negative.`
           );
           return false;
         }
@@ -467,6 +477,24 @@ export default function BulkAddSales({ dispensers = {} }) {
   const allSaved =
     rows.length > 0 && rows.every((r) => r.status === "saved");
 
+  const waitForPriceOverride = (rowIndex, errors) =>
+    new Promise((resolve) => {
+      overrideResolverRef.current = resolve;
+      setOverrideDialog({ open: true, errors, rowIndex });
+    });
+
+  const handleOverrideConfirm = () => {
+    setOverrideDialog((prev) => ({ ...prev, open: false }));
+    overrideResolverRef.current?.(true);
+    overrideResolverRef.current = null;
+  };
+
+  const handleOverrideCancel = () => {
+    setOverrideDialog((prev) => ({ ...prev, open: false }));
+    overrideResolverRef.current?.(false);
+    overrideResolverRef.current = null;
+  };
+
   const saveSequential = async () => {
     if (allSaved) return;
     const snapshot = rows.map((r) => ({ ...r }));
@@ -480,7 +508,25 @@ export default function BulkAddSales({ dispensers = {} }) {
       setRows([...snapshot]);
 
       const payload = buildPayload(snapshot[i], i);
-      const res = await addSalesRecord(token, payload);
+      let res = await addSalesRecord(token, payload);
+
+      if (!res.success && isPriceThresholdError(res)) {
+        setRunning(false);
+        const confirmed = await waitForPriceOverride(i, res.error || []);
+        if (!confirmed) {
+          const msg = Array.isArray(res.error)
+            ? res.error[0]
+            : res.error || "Price difference not overridden";
+          snapshot[i] = { ...snapshot[i], status: "failed", error: msg };
+          setRows([...snapshot]);
+          toast.error(`Row ${i + 1} cancelled — price difference not overridden.`);
+          return;
+        }
+        setRunning(true);
+        snapshot[i] = { ...snapshot[i], status: "saving", error: null };
+        setRows([...snapshot]);
+        res = await addSalesRecord(token, { ...payload, override_price: true });
+      }
 
       if (!res.success) {
         const msg = Array.isArray(res.error)
@@ -543,9 +589,9 @@ export default function BulkAddSales({ dispensers = {} }) {
           ))}
         </select>
         <p className="text-xs leading-relaxed text-slate-500">
-          {hasOpeningSales
-            ? "This dispenser already has sales — opening readings for row 1 come from the last sale."
-            : "Row 1 must include opening readings (image or manual fields)."}
+          {requiresOpeningReadings
+            ? "Row 1 must include opening readings after a reset or for the first sale (0 is allowed)."
+            : "Opening readings for row 1 come from the last recorded sale on this dispenser."}
         </p>
       </div>
 
@@ -684,7 +730,7 @@ export default function BulkAddSales({ dispensers = {} }) {
                 />
               </div>
 
-              {index === 0 && !hasOpeningSales && (
+              {index === 0 && requiresOpeningReadings && (
                 <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
                   <Label className="text-sm font-medium text-slate-800">Opening meter (row 1 only)</Label>
                   <Input
@@ -835,6 +881,16 @@ export default function BulkAddSales({ dispensers = {} }) {
             ? "All rows saved"
             : "Save all sequentially"}
       </Button>
+
+      <PriceOverrideDialog
+        open={overrideDialog.open}
+        onOpenChange={(open) => {
+          if (!open) handleOverrideCancel();
+        }}
+        errors={overrideDialog.errors}
+        locationId={locationId}
+        onConfirm={handleOverrideConfirm}
+      />
     </div>
   );
 }

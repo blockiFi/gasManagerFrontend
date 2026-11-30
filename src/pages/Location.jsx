@@ -7,7 +7,7 @@ import SalesPerformanceCard from "@/components/location/SalesPerformanceCard"
 import DataTable from "@/components/table/DataTable"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CAPABILITIES } from "@/lib/permissions"
-import { groupStationsByTank } from "@/lib/dispenserLevel"
+import { groupStationsByTank, mergeTankIntoDispenser } from "@/lib/dispenserLevel"
 import { computeLocationMetrics, monthLabel, sumSalesByDate } from "@/lib/locationMetrics"
 import usePermissions from "@/hooks/usePermissions"
 import useUnit from "@/hooks/useUnit"
@@ -43,7 +43,12 @@ const Location = () => {
     dispensers.success && Array.isArray(dispensers.data)
       ? [...dispensers.data]
           .filter((d) => d.active !== 0 && d.active !== "0")
-          .sort((a, b) => Number(b.current_level) - Number(a.current_level))
+          .map((d) => mergeTankIntoDispenser(d))
+          .sort(
+            (a, b) =>
+              Number(b.current_level ?? b.tank?.current_level) -
+              Number(a.current_level ?? a.tank?.current_level)
+          )
       : []
 
   const locationTanks = tanks?.success && Array.isArray(tanks.data) ? tanks.data : []

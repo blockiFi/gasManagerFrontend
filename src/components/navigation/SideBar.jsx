@@ -25,6 +25,7 @@ const SideBar = ({ handleClose }) => {
 
   const logout = () => {
     localStorage.removeItem("authToken")
+    sessionStorage.removeItem("impersonation")
     window.location.href = "/"
   }
 
