@@ -43,7 +43,7 @@ export default function ResetDispenser({ dispenser }) {
           response.data?.message ?? "Dispenser meter reset. Enter fresh opening readings on the next sale."
         )
         setOpen(false)
-        navigate(location.pathname, { replace: true })
+        navigate(location.pathname + location.search, { replace: true })
         return
       }
 

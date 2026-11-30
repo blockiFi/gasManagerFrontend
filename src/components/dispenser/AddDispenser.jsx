@@ -41,7 +41,7 @@ const AddDispenser = ({ business_id, location_id }) => {
     defaultValues: { tank_id: "", name: "" },
   })
 
-  const refresh = () => navigate(location.pathname, { replace: true })
+  const refresh = () => navigate(location.pathname + location.search, { replace: true })
 
   useEffect(() => {
     if (!open) return

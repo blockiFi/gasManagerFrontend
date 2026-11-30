@@ -134,7 +134,7 @@ const AiAddSales = ({ dispensers = {} }) => {
     setLoading(false)
     if (res.success) {
       toast.success("Sale added successfully")
-      navigate(location.pathname, { replace: true })
+      navigate(location.pathname + location.search, { replace: true })
     } else if (isPriceThresholdError(res)) {
       setOverrideDialog({ open: true, payload, errors: res.error || [] })
     } else {
@@ -156,7 +156,7 @@ const AiAddSales = ({ dispensers = {} }) => {
     if (res.success) {
       setOverrideDialog({ open: false, payload: null, errors: [] })
       toast.success("Sale added successfully")
-      navigate(location.pathname, { replace: true })
+      navigate(location.pathname + location.search, { replace: true })
     } else {
       toast.error("Could not add sale. Check readings and try again.")
       if (Array.isArray(res.error)) {

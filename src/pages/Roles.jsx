@@ -61,7 +61,7 @@ export default function RolesPage() {
     setDialogOpen(true)
   }
 
-  const refresh = () => navigate(location.pathname, { replace: true })
+  const refresh = () => navigate(location.pathname + location.search, { replace: true })
 
   const handleSave = async () => {
     if (!name.trim()) {

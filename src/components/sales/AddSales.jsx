@@ -1,44 +1,62 @@
-"use client"
-
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { addSalesRecord } from "@/lib/request"
-import { cn } from "@/lib/utils"
-import { DatePickerField } from "@/components/ui/date-picker-field"
-import { Fuel, Loader2, PlusCircle, RefreshCw } from "lucide-react"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { useSelector } from "react-redux"
 import { useLocation, useNavigate } from "react-router-dom"
+import { CircleCheck, Fuel, History } from "lucide-react"
 
-const selectClass = cn(
-  "flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm",
-  "ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2",
-  "disabled:cursor-not-allowed disabled:opacity-50"
-)
+import { EmptyState, InlineAlert } from "@/components/patterns/States"
+import { Button } from "@/components/ui/button"
+import { DatePickerField } from "@/components/ui/date-picker-field"
+import { Field } from "@/components/ui/field"
+import { AffixInput } from "@/components/ui/input"
+import { NativeSelect } from "@/components/ui/select"
+import useUnit from "@/hooks/useUnit"
+import { getLastClosingReadings } from "@/lib/dispenserLevel"
+import { formatMoney, formatNumber } from "@/lib/format"
+import { addSalesRecord } from "@/lib/request"
+import { cn } from "@/lib/utils"
+import PriceOverrideDialog, { isPriceThresholdError } from "./PriceOverrideDialog"
 
-function fieldBlock(label, hint, error, children) {
+const toNumber = (value) => {
+  if (value === "" || value == null) return null
+  const n = Number(value)
+  return Number.isFinite(n) ? n : null
+}
+
+/** Live arithmetic from the readings typed so far. Display only; the server stays the source of truth. */
+function SaleSummary({ openingSales, closingSales, openingQty, closingQty, unitLabel }) {
+  const amount = openingSales != null && closingSales != null ? closingSales - openingSales : null
+  const quantity = openingQty != null && closingQty != null ? closingQty - openingQty : null
+  const average = amount != null && quantity != null && quantity > 0 ? amount / quantity : null
+  const negative = (amount != null && amount < 0) || (quantity != null && quantity < 0)
+
+  const Cell = ({ label, value, bad }) => (
+    <div>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className={cn("num mt-0.5 text-base font-semibold", bad ? "text-danger" : "text-foreground")}>{value}</dd>
+    </div>
+  )
+
   return (
-    <div className="space-y-2">
-      <div>
-        <Label className="text-sm font-medium text-slate-700">{label}</Label>
-        {hint ? <p className="mt-0.5 text-xs text-slate-400">{hint}</p> : null}
-      </div>
-      {children}
-      {error ? (
-        <p role="alert" className="text-xs font-medium text-rose-600">
-          {error}
+    <div className="rounded-lg border border-border bg-surface-muted/60 p-4" aria-live="polite">
+      <dl className="grid grid-cols-3 gap-4">
+        <Cell
+          label={`Quantity (${unitLabel})`}
+          value={quantity == null ? "—" : formatNumber(quantity, { decimals: 2 })}
+          bad={quantity != null && quantity < 0}
+        />
+        <Cell label="Amount" value={amount == null ? "—" : formatMoney(amount)} bad={amount != null && amount < 0} />
+        <Cell label={`Average per ${unitLabel}`} value={average == null ? "—" : formatMoney(average)} />
+      </dl>
+      {negative ? (
+        <p className="mt-3 text-xs font-medium text-danger">
+          A closing reading is lower than its opening reading. Check the figures before saving.
         </p>
       ) : null}
     </div>
   )
 }
 
-import useUnit from "@/hooks/useUnit"
-import PriceOverrideDialog, { isPriceThresholdError } from "./PriceOverrideDialog"
-
-// eslint-disable-next-line react/prop-types -- API payload `{ success, data }` from parent
 const AddSales = ({ dispensers = {} }) => {
   const { label } = useUnit()
   const navigate = useNavigate()
@@ -49,6 +67,8 @@ const AddSales = ({ dispensers = {} }) => {
     handleSubmit,
     formState: { errors },
     reset,
+    watch,
+    setValue,
   } = useForm()
 
   const [startDate, setStartDate] = useState(new Date())
@@ -87,7 +107,7 @@ const AddSales = ({ dispensers = {} }) => {
       setLoading(false)
       if (responce.success) {
         setSuccess("Sale added successfully.")
-        navigate(location.pathname, { replace: true })
+        navigate(location.pathname + location.search, { replace: true })
       } else if (isPriceThresholdError(responce)) {
         setOverrideDialog({ open: true, payload, errors: responce.error || [] })
       } else {
@@ -113,7 +133,7 @@ const AddSales = ({ dispensers = {} }) => {
     if (responce.success) {
       setOverrideDialog({ open: false, payload: null, errors: [] })
       setSuccess("Sale added successfully.")
-      navigate(location.pathname, { replace: true })
+      navigate(location.pathname + location.search, { replace: true })
     } else {
       const msg = Array.isArray(responce.error)
         ? responce.error.join(" ")
@@ -125,132 +145,145 @@ const AddSales = ({ dispensers = {} }) => {
 
   if (!hasDispensers) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/80 px-4 py-10 text-center">
-        <div className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-slate-100 text-slate-500">
-          <Fuel className="h-6 w-6" aria-hidden />
-        </div>
-        <p className="text-sm font-medium text-slate-800">No dispensers for this location</p>
-        <p className="mt-1 max-w-xs text-xs text-slate-500">
-          Add an active dispenser first, then you can record sales here.
-        </p>
-      </div>
+      <EmptyState
+        icon={Fuel}
+        title="No pumps at this location"
+        description="Add an active pump first, then you can record sales here."
+      />
     )
   }
 
   if (success) {
     return (
-      <div className="rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-semibold text-emerald-900">{success}</p>
-            <p className="mt-1 text-xs text-emerald-800/90">The list will refresh with the latest data.</p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={refresh}
-            className="shrink-0 border-emerald-200 bg-white text-emerald-900 hover:bg-emerald-50"
-          >
-            <RefreshCw className="mr-2 h-4 w-4" aria-hidden />
-            Add another
-          </Button>
+      <div className="flex flex-col items-center gap-3 rounded-lg border border-success/30 bg-success-soft px-4 py-8 text-center" role="status">
+        <CircleCheck className="h-9 w-9 text-success" aria-hidden />
+        <div>
+          <p className="text-sm font-semibold text-foreground">{success}</p>
+          <p className="mt-1 text-xs text-muted-foreground">Tank stock and totals have been updated.</p>
         </div>
+        <Button type="button" variant="secondary" onClick={refresh}>
+          Record another
+        </Button>
       </div>
     )
   }
 
+  const values = watch()
+  const selected = list.find((d) => String(d.id) === String(values.dispenser_id)) ?? list[0]
+  const last = selected ? getLastClosingReadings(selected) : { sale: null }
+
+  const fillFromLast = () => {
+    if (!last.sale) return
+    setValue("opening_sales", last.closingSales ?? "", { shouldValidate: true })
+    setValue("opening_kg", last.closingKg ?? "", { shouldValidate: true })
+  }
+
+  const required = (field) => (errors[field]?.type === "required" ? "Enter this reading." : undefined)
+
   return (
-    <div className="flex flex-col gap-4">
-      {error ? (
-        <div
-          role="alert"
-          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
-        >
-          {error}
-        </div>
-      ) : null}
+    <div className="flex flex-col gap-5">
+      {error ? <InlineAlert tone="danger">{error}</InlineAlert> : null}
 
-      <form className="space-y-5" onSubmit={handleSubmit(onSubmit)}>
-        {fieldBlock(
-          "Dispenser",
-          "Which pump does this sale belong to?",
-          errors.dispenser_id?.type === "required" ? "Select a dispenser" : null,
-          <select {...register("dispenser_id", { required: true })} className={selectClass}>
-            {list.map((dispenser) => (
-              <option value={dispenser.id} key={dispenser.id}>
-                {dispenser.name}
-              </option>
-            ))}
-          </select>
-        )}
-
+      <form className="grid gap-5" onSubmit={handleSubmit(onSubmit)} noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
-          {fieldBlock(
-            "Opening sales (₦)",
-            "After a dispenser reset, enter fresh opening readings (0 is allowed).",
-            errors.opening_sales?.type === "required" ? "Required" : null,
-            <Input
-              type="number"
-              step="0.0001"
-              className="border-slate-200 shadow-sm"
-              {...register("opening_sales", { required: true })}
-              aria-invalid={errors.opening_sales ? "true" : "false"}
+          <Field label="Pump" error={errors.dispenser_id ? "Choose a pump." : undefined}>
+            <NativeSelect {...register("dispenser_id", { required: true })}>
+              {list.map((dispenser) => (
+                <option value={dispenser.id} key={dispenser.id}>
+                  {dispenser.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field label="Sales date" hint="The business day this sale is for.">
+            <DatePickerField
+              value={startDate}
+              onChange={(d) => d && setStartDate(d)}
+              placeholder="Select sales date"
             />
-          )}
-          {fieldBlock(
-            "Closing sales (₦)",
-            null,
-            errors.closing_sales?.type === "required" ? "Required" : null,
-            <Input
-              type="number"
-              step="0.0001"
-              className="border-slate-200 shadow-sm"
-              {...register("closing_sales", { required: true })}
-              aria-invalid={errors.closing_sales ? "true" : "false"}
-            />
-          )}
-          {fieldBlock(
-            `Opening ${label}`,
-            "After a dispenser reset, enter fresh opening readings (0 is allowed).",
-            errors.opening_kg?.type === "required" ? "Required" : null,
-            <Input
-              type="number"
-              step="0.0001"
-              className="border-slate-200 shadow-sm"
-              {...register("opening_kg", { required: true })}
-              aria-invalid={errors.opening_kg ? "true" : "false"}
-            />
-          )}
-          {fieldBlock(
-            `Closing ${label}`,
-            null,
-            errors.closing_kg?.type === "required" ? "Required" : null,
-            <Input
-              type="number"
-              step="0.0001"
-              className="border-slate-200 shadow-sm"
-              {...register("closing_kg", { required: true })}
-              aria-invalid={errors.closing_kg ? "true" : "false"}
-            />
-          )}
+          </Field>
         </div>
 
-        {fieldBlock(
-          "Sales date",
-          "The business day this sale is for.",
-          null,
-          <DatePickerField
-            value={startDate}
-            onChange={(d) => d && setStartDate(d)}
-            placeholder="Select sales date"
-          />
-        )}
+        <fieldset className="grid gap-4 rounded-lg border border-border p-4">
+          <legend className="flex w-full items-center justify-between gap-3 px-1 text-sm font-medium text-foreground">
+            <span>Opening readings</span>
+          </legend>
+          {last.sale ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-muted px-3 py-2 text-xs text-muted-foreground">
+              <span>
+                Last closing on {last.sale.sales_date}:{" "}
+                <span className="num font-medium text-foreground">{formatMoney(last.closingSales)}</span> and{" "}
+                <span className="num font-medium text-foreground">
+                  {formatNumber(last.closingKg, { decimals: 2 })} {label}
+                </span>
+              </span>
+              <Button type="button" variant="soft" size="sm" onClick={fillFromLast}>
+                <History aria-hidden />
+                Use these
+              </Button>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              No earlier sale on this pump since its last reset. Enter fresh opening readings (0 is allowed).
+            </p>
+          )}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Opening sales" error={required("opening_sales")}>
+              <AffixInput
+                prefix="₦"
+                type="number"
+                step="0.0001"
+                inputMode="decimal"
+                {...register("opening_sales", { required: true })}
+              />
+            </Field>
+            <Field label={`Opening ${label}`} error={required("opening_kg")}>
+              <AffixInput
+                suffix={label}
+                type="number"
+                step="0.0001"
+                inputMode="decimal"
+                {...register("opening_kg", { required: true })}
+              />
+            </Field>
+          </div>
+        </fieldset>
 
-        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
-          <Button type="submit" disabled={loading} className="min-w-[140px] gap-2 bg-indigo-600 hover:bg-indigo-700">
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <PlusCircle className="h-4 w-4" aria-hidden />}
-            {loading ? "Saving…" : "Save sale"}
+        <fieldset className="grid gap-4 rounded-lg border border-border p-4">
+          <legend className="px-1 text-sm font-medium text-foreground">Closing readings</legend>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Closing sales" error={required("closing_sales")}>
+              <AffixInput
+                prefix="₦"
+                type="number"
+                step="0.0001"
+                inputMode="decimal"
+                {...register("closing_sales", { required: true })}
+              />
+            </Field>
+            <Field label={`Closing ${label}`} error={required("closing_kg")}>
+              <AffixInput
+                suffix={label}
+                type="number"
+                step="0.0001"
+                inputMode="decimal"
+                {...register("closing_kg", { required: true })}
+              />
+            </Field>
+          </div>
+        </fieldset>
+
+        <SaleSummary
+          openingSales={toNumber(values.opening_sales)}
+          closingSales={toNumber(values.closing_sales)}
+          openingQty={toNumber(values.opening_kg)}
+          closingQty={toNumber(values.closing_kg)}
+          unitLabel={label}
+        />
+
+        <div className="flex justify-end">
+          <Button type="submit" size="lg" loading={loading} className="w-full sm:w-auto sm:min-w-40">
+            {loading ? "Saving" : "Save sale"}
           </Button>
         </div>
       </form>

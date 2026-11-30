@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react"
-import { ChevronDownIcon } from "@radix-ui/react-icons"
 import {
   flexRender,
   getCoreRowModel,
@@ -27,14 +26,15 @@ import {
 } from "@/components/ui/table"
 import { formatCurrency } from "@/lib/utils"
 import { format } from "date-fns"
-import { ListFilter, Search } from "lucide-react"
-import AddSalesMenu from "../sales/AddSalesMenu"
+import { ListFilter, Plus, Search } from "lucide-react"
+import { Link } from "react-router-dom"
 import ConfirmPayment from "../sales/ConfirmPayment"
 import EditSaleDate from "../sales/EditSaleDate"
 import ReverseLatestSale from "../sales/ReverseLatestSale"
 import UploadReciept from "../sales/UploadReciept"
 import ViewReciept from "../sales/ViewReciept"
 import Can from "@/components/Auth/Can"
+import { Badge } from "@/components/ui/badge"
 import { CAPABILITIES } from "@/lib/permissions"
 import useUnit from "@/hooks/useUnit"
 import { getBusinessSettings } from "@/lib/request"
@@ -47,26 +47,51 @@ import { useSelector } from "react-redux"
 
 const money = (n) => `₦${formatCurrency(n)}`
 
-const numCell = (children) => (
-  <span className="tabular-nums text-slate-800">{children}</span>
-)
+const numCell = (children) => <span className="num text-foreground">{children}</span>
 
-const moneyPill = (n) => (
-  <span className="inline-flex rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold tabular-nums text-slate-800 ring-1 ring-slate-200/80">
-    {money(n)}
-  </span>
-)
+const moneyPill = (n) => <span className="num text-muted-foreground">{money(n)}</span>
 
-const moneyAccent = (n) => (
-  <span className="inline-flex rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold tabular-nums text-emerald-900 ring-1 ring-emerald-100">
-    {money(n)}
-  </span>
-)
+const moneyAccent = (n) => <span className="num font-medium text-foreground">{money(n)}</span>
 
-const statusStyles = {
-  pending: "bg-amber-50 text-amber-800 ring-amber-200",
-  confirming: "bg-sky-50 text-sky-800 ring-sky-200",
-  confirmed: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+const STATUS_TONE = { pending: "warning", confirming: "info", confirmed: "success" }
+
+/** Columns shown by default. The rest are one click away under Columns. */
+const DEFAULT_HIDDEN = {
+  opening_sales: false,
+  closing_sales: false,
+  opening_kg: false,
+  closing_kg: false,
+  price: false,
+  expected_sales_amount: false,
+  uploaded_by: false,
+}
+const COLUMN_ORDER = [
+  "select",
+  "sales_date",
+  "dispenser",
+  "kg_quantity",
+  "average_price",
+  "amount",
+  "profit",
+  "status",
+  "opening_sales",
+  "closing_sales",
+  "opening_kg",
+  "closing_kg",
+  "price",
+  "expected_sales_amount",
+  "uploaded_by",
+  "Action",
+]
+const VISIBILITY_KEY = "pm-sales-columns"
+
+const readVisibility = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(VISIBILITY_KEY) ?? "null")
+    return saved && typeof saved === "object" ? saved : DEFAULT_HIDDEN
+  } catch {
+    return DEFAULT_HIDDEN
+  }
 }
 
 const getColumnLabels = (unitLabel) => ({
@@ -93,7 +118,7 @@ export const buildDataTableColumns = (unitLabel) => [
     id: "select",
     header: "#",
     cell: ({ row }) => (
-      <span className="text-xs font-medium tabular-nums text-slate-400">{row.index + 1}</span>
+      <span className="num text-xs text-subtle">{row.index + 1}</span>
     ),
     enableSorting: false,
     enableHiding: false,
@@ -102,7 +127,7 @@ export const buildDataTableColumns = (unitLabel) => [
     accessorKey: "dispenser",
     header: "Dispenser",
     cell: ({ row }) => (
-      <span className="font-medium text-slate-900">{row.getValue("dispenser").name}</span>
+      <span className="font-medium text-foreground">{row.getValue("dispenser").name}</span>
     ),
   },
   {
@@ -164,14 +189,11 @@ export const buildDataTableColumns = (unitLabel) => [
     accessorKey: "status",
     header: "Status",
     cell: ({ row }) => {
-      const s = row.getValue("status")
-      const ring = statusStyles[s] ?? "bg-slate-50 text-slate-700 ring-slate-200"
+      const status = row.getValue("status")
       return (
-        <span
-          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ring-1 ring-inset ${ring}`}
-        >
-          {s}
-        </span>
+        <Badge tone={STATUS_TONE[status] ?? "neutral"} dot className="capitalize">
+          {status}
+        </Badge>
       )
     },
   },
@@ -180,8 +202,8 @@ export const buildDataTableColumns = (unitLabel) => [
     header: "Date",
     cell: ({ row }) => {
       const date = new Date(row.getValue("sales_date"))
-      const formattedDate = format(date, "do MMMM, yyyy")
-      return <span className="whitespace-nowrap text-slate-700">{formattedDate}</span>
+      const formattedDate = format(date, "d MMM yyyy")
+      return <span className="num whitespace-nowrap text-foreground">{formattedDate}</span>
     },
   },
   {
@@ -196,7 +218,7 @@ export const buildDataTableColumns = (unitLabel) => [
       const locationId = row.original.location_id
 
       return (
-        <div className="flex max-w-[220px] flex-wrap gap-1.5">
+        <div className="flex min-w-max flex-wrap gap-1.5">
           <Can capability={CAPABILITIES.SALES_EDIT_DATE} locationId={locationId}>
             <EditSaleDate sale={row.original} />
           </Can>
@@ -243,7 +265,7 @@ export const buildDataTableColumns = (unitLabel) => [
   },
 ]
 
-export default function DataTable({ data = [], dispensers, business: _business, locationId }) {
+export default function DataTable({ data = [], locationId }) {
   const { label } = useUnit()
   const token = useSelector((state) => state.authentication.token)
   const businessId = useSelector((state) => state.authentication.business?.id)
@@ -282,7 +304,15 @@ export default function DataTable({ data = [], dispensers, business: _business, 
 
   const [sorting, setSorting] = useState([])
   const [columnFilters, setColumnFilters] = useState([])
-  const [columnVisibility, setColumnVisibility] = useState({})
+  const [columnVisibility, setColumnVisibility] = useState(readVisibility)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(VISIBILITY_KEY, JSON.stringify(columnVisibility))
+    } catch {
+      // Column choice just won't persist.
+    }
+  }, [columnVisibility])
   const [rowSelection, setRowSelection] = useState({})
 
   const table = useReactTable({
@@ -302,13 +332,13 @@ export default function DataTable({ data = [], dispensers, business: _business, 
       columnFilters,
       columnVisibility,
       rowSelection,
+      columnOrder: COLUMN_ORDER,
     },
   })
 
   const totalRows = table.getFilteredRowModel().rows.length
   const pageIndex = table.getState().pagination.pageIndex
   const pageCount = Math.max(1, table.getPageCount())
-  const selectedCount = table.getFilteredSelectedRowModel().rows.length
 
   return (
     <div className="w-full space-y-4">
@@ -319,22 +349,27 @@ export default function DataTable({ data = [], dispensers, business: _business, 
             aria-hidden
           />
           <Input
-            placeholder="Filter by date…"
+            placeholder="Filter by date, e.g. 2026-11"
+            aria-label="Filter sales by date"
             value={table.getColumn("sales_date")?.getFilterValue() ?? ""}
             onChange={(event) => table.getColumn("sales_date")?.setFilterValue(event.target.value)}
-            className="h-10 border-slate-200 bg-white pl-9 text-sm shadow-sm placeholder:text-slate-400"
+            className="pl-9"
           />
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Can capability={CAPABILITIES.SALES_ADD} locationId={locationId}>
-            <AddSalesMenu dispensers={dispensers} />
+            <Button asChild size="sm">
+              <Link to={`/dashboard/location/${locationId}/sales/new`}>
+                <Plus aria-hidden />
+                Record sale
+              </Link>
+            </Button>
           </Can>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="border-slate-200 shadow-sm">
-                <ListFilter className="mr-1.5 h-4 w-4 text-slate-500" aria-hidden />
+              <Button variant="secondary" size="sm">
+                <ListFilter aria-hidden />
                 Columns
-                <ChevronDownIcon className="ml-1.5 h-4 w-4 opacity-70" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
@@ -355,28 +390,25 @@ export default function DataTable({ data = [], dispensers, business: _business, 
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-3 text-xs text-slate-600">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-6 rounded border border-amber-200 bg-amber-50" aria-hidden />
-          Avg price below sales price by up to ₦2
+          <span className="h-3 w-3 rounded-sm border border-warning/40 bg-warning-soft" aria-hidden />
+          Average price below the sales price by up to ₦2
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-6 rounded border border-rose-200 bg-rose-50" aria-hidden />
-          Below sales price by more than allowed threshold (₦{formatCurrency(priceThreshold)})
+          <span className="h-3 w-3 rounded-sm border border-danger/40 bg-danger-soft" aria-hidden />
+          Below the sales price by more than the allowed ₦{formatCurrency(priceThreshold)}
         </span>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-lg border border-border">
         <div className="max-h-[min(70vh,720px)] overflow-auto">
           <Table>
-            <TableHeader className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 backdrop-blur-sm [&_tr]:border-slate-200">
+            <TableHeader className="sticky top-0 z-10 bg-surface-muted">
               {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id} className="border-slate-200 hover:bg-transparent">
+                <TableRow key={headerGroup.id} className="hover:bg-transparent">
                   {headerGroup.headers.map((header) => (
-                    <TableHead
-                      key={header.id}
-                      className="whitespace-nowrap px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500"
-                    >
+                    <TableHead key={header.id}>
                       {header.isPlaceholder
                         ? null
                         : flexRender(header.column.columnDef.header, header.getContext())}
@@ -387,25 +419,24 @@ export default function DataTable({ data = [], dispensers, business: _business, 
             </TableHeader>
             <TableBody>
               {table.getRowModel().rows?.length ? (
-                table.getRowModel().rows.map((row, i) => {
+                table.getRowModel().rows.map((row) => {
                   const listPrice = row.original.price?.price ?? row.original.price?.Price?.price
                   const highlight = getSalePriceRowHighlight(
                     row.original.average_price,
                     listPrice,
                     priceThreshold
                   )
-                  const stripe = i % 2 === 1 ? "bg-slate-50/40" : "bg-white"
                   return (
                   <TableRow
                     key={row.id}
                     data-state={row.getIsSelected() && "selected"}
                     className={salePriceRowClassName(
                       highlight,
-                      `border-slate-100 transition-colors hover:bg-slate-50/80 ${stripe}`
+                      "transition-colors hover:bg-surface-muted/60"
                     )}
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id} className="px-3 py-2.5 align-middle text-sm">
+                      <TableCell key={cell.id}>
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </TableCell>
                     ))}
@@ -414,8 +445,8 @@ export default function DataTable({ data = [], dispensers, business: _business, 
                 })
               ) : (
                 <TableRow>
-                  <TableCell colSpan={columns.length} className="h-32 text-center text-sm text-slate-500">
-                    No sales match your filter.
+                  <TableCell colSpan={columns.length} className="h-32 text-center text-sm text-muted-foreground">
+                    {data.length === 0 ? "No sales recorded yet." : "No sales match your filter."}
                   </TableCell>
                 </TableRow>
               )}
@@ -424,28 +455,24 @@ export default function DataTable({ data = [], dispensers, business: _business, 
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-slate-500">
-          <span className="font-medium text-slate-700">{selectedCount}</span> of{" "}
-          <span className="font-medium text-slate-700">{totalRows}</span> row(s) selected
-          <span className="mx-2 text-slate-300">·</span>
-          Page <span className="font-medium text-slate-700">{pageIndex + 1}</span> of{" "}
-          <span className="font-medium text-slate-700">{pageCount}</span>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="num text-sm text-muted-foreground">
+          {totalRows} {totalRows === 1 ? "sale" : "sales"}
+          <span className="mx-2 text-border-strong">·</span>
+          Page {pageIndex + 1} of {pageCount}
         </p>
         <div className="flex items-center gap-2">
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
-            className="border-slate-200"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
             Previous
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
-            className="border-slate-200"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >

@@ -60,7 +60,7 @@ const UpdateSetting = ({ setting }) => {
           if (setting.type === "boolean") {
             setInputValue(data.value)
           }
-          navigate(location.pathname, { replace: true })
+          navigate(location.pathname + location.search, { replace: true })
         } else {
           toast.error("Could not save setting")
         }

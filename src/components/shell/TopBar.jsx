@@ -16,6 +16,7 @@ import { findNavItem, signOut } from "@/lib/navigation"
 import { CAPABILITIES, roleLabel } from "@/lib/permissions"
 import { getTheme, toggleTheme } from "@/lib/theme"
 import AttentionPanel from "./AttentionPanel"
+import RecordSaleButton from "./RecordSaleButton"
 import { useShellData } from "./ShellData"
 
 /** Breadcrumb trail derived from the route, so it is always right and always links back. */
@@ -122,6 +123,8 @@ export default function TopBar({ onOpenMenu, onOpenSearch }) {
       >
         <Search className="h-[18px] w-[18px]" aria-hidden />
       </button>
+
+      <RecordSaleButton />
 
       <AttentionPanel />
 

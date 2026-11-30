@@ -1,146 +1,116 @@
-import { formatCurrency } from "@/lib/utils"
-import { CAPABILITIES } from "@/lib/permissions"
+import { Link } from "react-router-dom"
+import { ArrowRight, Lock } from "lucide-react"
+
+import LevelBar from "@/components/patterns/LevelBar"
+import { Badge } from "@/components/ui/badge"
 import usePermissions from "@/hooks/usePermissions"
 import useUnit from "@/hooks/useUnit"
-import { Lock } from "lucide-react"
-import { Link, useNavigate } from "react-router-dom"
+import { formatMoney, formatNumber, formatQuantity } from "@/lib/format"
+import { CAPABILITIES } from "@/lib/permissions"
+import { cn } from "@/lib/utils"
 
-const Row = ({ label, value, mono }) => (
-  <div className="flex items-center justify-between gap-3 text-sm">
-    <span className="text-slate-500">{label}</span>
-    <span className={`font-medium text-slate-900 ${mono ? "tabular-nums" : ""}`}>{value}</span>
+const Figure = ({ label, value, strong = false }) => (
+  <div className="min-w-0">
+    <p className="truncate text-xs text-muted-foreground">{label}</p>
+    <p className={cn("num mt-0.5 truncate text-sm text-foreground", strong ? "font-semibold" : "font-medium")}>
+      {value}
+    </p>
   </div>
 )
 
-const LocationOverviewCard = ({ location }) => {
-  const navigate = useNavigate()
+/**
+ * One location on the overview: stock level, this month, and all-time totals.
+ * The whole card is a link; locked locations link to billing instead.
+ *
+ * @param {object} props
+ * @param {object} props.location Sales summary row merged with dispenser data.
+ * @param {{ percent: number, available: number, capacity: number, activePumps: number, lowTanks: number }} props.stock
+ */
+const LocationOverviewCard = ({ location, stock }) => {
   const { can } = usePermissions()
   const { label } = useUnit()
   const showMetrics = can(CAPABILITIES.VIEW_ANALYTICS)
   const locked = location.locked === true
-  const dispensers = location.dispensers
-  const hasActive =
-    Array.isArray(dispensers) && dispensers.some((d) => d.active === 1 || d.active === true)
 
-  const ts = location.totalSalesData || {}
-  const cm = location.currentMonthSalesData || {}
-
-  const go = () => {
-    if (locked) return
-    navigate(`/dashboard/location/${location.id}`)
-  }
+  const total = location.totalSalesData || {}
+  const month = location.currentMonthSalesData || {}
+  const to = locked ? "/dashboard/subscribe" : `/dashboard/location/${location.id}`
 
   return (
     <article
-      className={`flex flex-col rounded-2xl border bg-white shadow-sm transition ${
-        locked
-          ? "border-slate-200 opacity-90"
-          : "border-slate-200 hover:-translate-y-0.5 hover:shadow-md"
-      }`}
+      className={cn(
+        "group relative flex flex-col rounded-lg border border-border bg-surface transition-[border-color,box-shadow]",
+        locked ? "opacity-80" : "hover:border-border-strong hover:shadow-float"
+      )}
     >
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-5 pb-4">
-        <div className="min-w-0 flex-1">
-          <button
-            type="button"
-            onClick={go}
-            disabled={locked}
-            className={`text-left text-lg font-semibold tracking-tight ${
-              locked
-                ? "cursor-not-allowed text-slate-500"
-                : "text-slate-900 hover:text-indigo-600"
-            }`}
-          >
-            {location.name}
-          </button>
-          {locked ? (
-            <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-900">
-              <Lock className="h-3 w-3" aria-hidden />
-              Locked — upgrade plan
-            </span>
-          ) : null}
+      <div className="flex items-start justify-between gap-3 p-5 pb-4">
+        <div className="min-w-0">
+          <h3 className="truncate text-base font-semibold text-foreground">
+            <Link to={to} className="rounded after:absolute after:inset-0">
+              {location.name}
+            </Link>
+          </h3>
           {location.address ? (
-            <p className="mt-1 line-clamp-2 text-sm text-slate-500">{location.address}</p>
+            <p className="mt-0.5 line-clamp-1 text-sm text-muted-foreground">{location.address}</p>
           ) : null}
         </div>
-        <span
-          className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ring-4 ring-white ${
-            hasActive ? "bg-emerald-500" : "bg-slate-300"
-          }`}
-          title={hasActive ? "Active dispensers" : "No active dispensers"}
-          aria-hidden
-        />
+        {locked ? (
+          <Badge tone="warning">
+            <Lock aria-hidden />
+            Locked
+          </Badge>
+        ) : stock.lowTanks > 0 ? (
+          <Badge tone="danger" dot>
+            {stock.lowTanks} low {stock.lowTanks === 1 ? "tank" : "tanks"}
+          </Badge>
+        ) : stock.activePumps > 0 ? (
+          <Badge tone="success" dot>
+            Active
+          </Badge>
+        ) : (
+          <Badge dot>No active pumps</Badge>
+        )}
       </div>
 
-      <div className="flex flex-1 flex-col gap-3 p-5 pt-4">
-        {showMetrics ? (
-          <>
-            <div className="space-y-2.5">
-              <Row label="Total sales" value={`₦${formatCurrency(ts.totalSales)}`} mono />
-              <Row label={`Total ${label}`} value={formatCurrency(ts.totalKg)} mono />
-              <Row label="Total profit" value={`₦${formatCurrency(ts.profit)}`} mono />
+      {!locked ? (
+        <div className="px-5 pb-4">
+          <div className="mb-1.5 flex items-baseline justify-between gap-2 text-xs">
+            <span className="text-muted-foreground">Stock on hand</span>
+            <span className="num font-medium text-foreground">
+              {formatQuantity(stock.available, label)}
+              <span className="font-normal text-muted-foreground"> of {formatNumber(stock.capacity)}</span>
+            </span>
+          </div>
+          <LevelBar percent={stock.percent} label={`${location.name} stock level`} />
+        </div>
+      ) : null}
+
+      {showMetrics && !locked ? (
+        <div className="border-t border-border px-5 py-4">
+          <p className="mb-2 text-xs font-medium text-subtle">This month</p>
+          <div className="grid grid-cols-3 gap-3">
+            <Figure label="Sales" value={formatMoney(month.totalSales)} strong />
+            <Figure label={`Sold (${label})`} value={formatNumber(month.totalKg)} strong />
+            <Figure label="Profit" value={formatMoney(month.profit)} strong />
+          </div>
+          <p className="mb-2 mt-4 text-xs font-medium text-subtle">All time</p>
+          <div className="grid grid-cols-3 gap-3">
+            <Figure label="Sales" value={formatMoney(total.totalSales)} />
+            <Figure label={`Sold (${label})`} value={formatNumber(total.totalKg)} />
+            <Figure label="Profit" value={formatMoney(total.profit)} />
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-3">
+            <Figure label={`Excess ${label}`} value={formatNumber(location.totalExcessKg)} />
+            <div className="col-span-2">
+              <Figure label="Profit from excess" value={formatMoney(location.totalExcessProfit)} />
             </div>
+          </div>
+        </div>
+      ) : null}
 
-            <div className="h-px bg-slate-100" />
-
-            <div className="grid grid-cols-2 gap-3 text-sm">
-              <div>
-                <p className="text-xs text-slate-500">Excess {label}</p>
-                <p className="mt-0.5 font-medium tabular-nums text-slate-900">
-                  {formatCurrency(location.totalExcessKg)}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-slate-500">Profit from excess</p>
-                <p className="mt-0.5 font-medium tabular-nums text-slate-900">
-                  ₦{formatCurrency(location.totalExcessProfit)}
-                </p>
-              </div>
-            </div>
-
-            <div>
-              <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-slate-400">
-                Current month
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Sales</p>
-                  <p className="mt-1 text-sm font-semibold tabular-nums text-slate-900">
-                    ₦{formatCurrency(cm.totalSales)}
-                  </p>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</p>
-                  <p className="mt-1 text-sm font-semibold tabular-nums text-slate-900">
-                    {formatCurrency(cm.totalKg)}
-                  </p>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Profit</p>
-                  <p className="mt-1 text-sm font-semibold tabular-nums text-slate-900">
-                    ₦{formatCurrency(cm.profit)}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </>
-        ) : null}
-
-        {locked ? (
-          <Link
-            to="/dashboard/subscribe"
-            className="mt-auto w-full rounded-lg border border-amber-200 bg-amber-50 py-2 text-center text-sm font-medium text-amber-900 transition hover:bg-amber-100"
-          >
-            Upgrade plan to unlock
-          </Link>
-        ) : (
-          <button
-            type="button"
-            onClick={go}
-            className="mt-auto w-full rounded-lg border border-slate-200 py-2 text-sm font-medium text-indigo-600 transition hover:bg-indigo-50"
-          >
-            Open location
-          </button>
-        )}
+      <div className="mt-auto flex items-center justify-between border-t border-border px-5 py-3 text-sm font-medium text-brand">
+        <span>{locked ? "Upgrade plan to unlock" : "Open location"}</span>
+        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
       </div>
     </article>
   )

@@ -9,9 +9,9 @@ import 'react-toastify/dist/ReactToastify.css';
 import { createBrowserRouter, redirect, RouterProvider } from "react-router-dom"
 import { Provider } from 'react-redux';
 import store from './store/index.js';
-import { AuthenticateUser, LoadAnalyticsData, LoadCostData, LoadDispensersData, LoadLocationData, LoadPriceData, LoadRolesData, LoadSalesData, LoadSettingsData, LoadSupplierData, LoadSupplyData, LoadUsersData, subscriptionHasAccess } from './lib/request.js';
+import { AuthenticateUser, LoadAnalyticsData, LoadCostData, LoadDispensersData, LoadLocationData, LoadPriceData, LoadRolesData, LoadSalesData, LoadSettingsData, LoadSupplierData, LoadSupplyData, LoadUsersData, getLocationDispensers, subscriptionHasAccess } from './lib/request.js';
 import { CAPABILITIES } from './lib/permissions.js';
-import { requireRouteCapability, requireLocationDetailCapability } from './lib/routeGuards.js';
+import { requireRouteCapability, requireLocationDetailCapability, requireLocationCapability } from './lib/routeGuards.js';
 import AppShell from '@/components/layout/AppShell.jsx'
 import RouteError from '@/components/shell/RouteError.jsx'
 import { TooltipProvider } from '@/components/ui/tooltip.jsx'
@@ -32,6 +32,7 @@ const DispensersPage = lazy(() => import('./pages/Dispensers.jsx'))
 const SubscribePage = lazy(() => import('./pages/Subscribe.jsx'))
 const RolesPage = lazy(() => import('./pages/Roles.jsx'))
 const ImpersonatePage = lazy(() => import('./pages/Impersonate.jsx'))
+const RecordSalePage = lazy(() => import('./pages/RecordSale.jsx'))
 const DevUiPage = lazy(() => import('./pages/DevUi.jsx'))
 
 /** First paint while the session and the first page's data load. */
@@ -199,6 +200,24 @@ const router = createBrowserRouter([
               return { sales, dispensers, salesData, locationOverview }
             },
            element : <LocationPage />
+          },
+          {
+            // Full-page sale entry. Frontend-only address; same guards as the location page
+            // plus the sales.add capability for this location.
+            path: "location/:id/sales/new",
+            loader: async ({ params }) => {
+              await AuthenticateUser()
+              const state = store.getState().authentication
+              const lockedIds = (state.subscription?.locked_location_ids ?? []).map(String)
+              if (lockedIds.includes(String(params.id))) {
+                return redirect("/dashboard/subscribe")
+              }
+              const denied = await requireLocationCapability(CAPABILITIES.SALES_ADD, params.id)
+              if (denied) return denied
+              const dispensers = await getLocationDispensers(state.token, state.business.id, params.id)
+              return { dispensers, locationId: params.id }
+            },
+            element: <RecordSalePage />,
           },
           {
             path: "subscribe",

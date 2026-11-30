@@ -37,7 +37,7 @@ const ViewDispenser = ({ dispenser, triggerVariant = "outline" }) => {
     },
   })
 
-  const refresh = () => navigate(location.pathname, { replace: true })
+  const refresh = () => navigate(location.pathname + location.search, { replace: true })
 
   const onUpdateDispenser = (data) => {
     const payload = {

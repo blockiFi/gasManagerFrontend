@@ -51,7 +51,7 @@ const AddEmployee = ({business_id}) => {
                 setError("");
                 if(responce.status){
                     setSuccess("Employee Added Successfully!!!");
-                    navigate(location.pathname, { replace: true });
+                    navigate(location.pathname + location.search, { replace: true });
                 }else{
                     setLoading(false);
                     setError("Error Occured While Adding Employee  !!!");

@@ -20,3 +20,13 @@ export async function requireLocationDetailCapability(locationId) {
   }
   return null
 }
+
+/** Location-scoped guard for any capability (e.g. sales.add on one location). */
+export async function requireLocationCapability(capabilityKey, locationId) {
+  await AuthenticateUser()
+  const permissions = store.getState().authentication.permissions
+  if (!canForLocation(permissions, capabilityKey, locationId)) {
+    return redirect("/dashboard?denied=1")
+  }
+  return null
+}

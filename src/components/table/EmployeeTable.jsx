@@ -94,7 +94,7 @@ const EmployeeTable = ({ data = [], businessId, isOwner = false }) => {
     setRevokingId(null)
     if (res.success) {
       toast.success(res.message ?? "Role removed.")
-      navigate(location.pathname, { replace: true })
+      navigate(location.pathname + location.search, { replace: true })
     } else {
       toast.error(res.error)
     }

@@ -66,7 +66,7 @@ export default function AssignRole({ user, businessId }) {
     if (res.success) {
       toast.success(res.message ?? "Role assigned.")
       setOpen(false)
-      navigate(location.pathname, { replace: true })
+      navigate(location.pathname + location.search, { replace: true })
     } else {
       toast.error(res.error)
     }

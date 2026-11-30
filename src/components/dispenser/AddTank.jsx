@@ -37,7 +37,7 @@ const AddTank = ({ business_id, location_id }) => {
     defaultValues: { name: "", capacity: "" },
   })
 
-  const refresh = () => navigate(location.pathname, { replace: true })
+  const refresh = () => navigate(location.pathname + location.search, { replace: true })
 
   const handleOpenChange = (next) => {
     setOpen(next)

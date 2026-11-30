@@ -546,7 +546,7 @@ export default function BulkAddSales({ dispensers = {} }) {
 
     setRunning(false);
     toast.success("All sales saved.");
-    navigate(location.pathname, { replace: true });
+    navigate(location.pathname + location.search, { replace: true });
   };
 
   if (!list.length) {

@@ -63,7 +63,7 @@ const ViewTank = ({ dispenser, tank, triggerVariant = "ghost" }) => {
     },
   })
 
-  const refresh = () => navigate(location.pathname, { replace: true })
+  const refresh = () => navigate(location.pathname + location.search, { replace: true })
 
   const handleEmptySaleToggle = () => {
     const data = {

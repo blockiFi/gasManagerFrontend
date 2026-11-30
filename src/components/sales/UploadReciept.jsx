@@ -64,7 +64,7 @@ const UploadReciept = ({salesID , businessID , locationID}) => {
             if(response.status == 200){
                 setSuccess("Sales Reciept Added  Successfully!!!");
                 toast.success("Sales Reciept Added  Successfully!!!")
-                navigate(location.pathname, { replace: true });
+                navigate(location.pathname + location.search, { replace: true });
                 setErrors([])
                
             }else{
