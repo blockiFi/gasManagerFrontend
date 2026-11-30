@@ -41,18 +41,19 @@ export function formatPercent(value, { decimals = 1 } = {}) {
 }
 
 /**
- * Tank level tier, matching the existing 30% low-tank rule.
+ * Tank level tier. Thresholds mirror getTankTier in dispenserLevel.js
+ * (low under 30%, caution under 60%) so both always agree.
  * @returns {"ok" | "watch" | "low"}
  */
 export function levelTier(percent) {
   const p = toNumber(percent)
   if (p < 30) return "low"
-  if (p < 50) return "watch"
+  if (p < 60) return "watch"
   return "ok"
 }
 
 export const LEVEL_TONE = {
-  ok: { tone: "success", label: "Healthy", bar: "bg-success" },
-  watch: { tone: "warning", label: "Watch", bar: "bg-warning-solid" },
+  ok: { tone: "success", label: "OK", bar: "bg-success" },
+  watch: { tone: "warning", label: "Caution", bar: "bg-warning-solid" },
   low: { tone: "danger", label: "Low", bar: "bg-danger" },
 }

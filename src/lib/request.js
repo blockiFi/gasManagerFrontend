@@ -176,14 +176,34 @@ export const AuthenticateUser = async () => {
     }
 
     if (state.authentication.business?.id) {
-        await Promise.all([
-          loadSubscriptionIntoStore(token, state.authentication.business.id),
-          loadPermissionsIntoStore(token, state.authentication.business.id),
-          loadUnitIntoStore(token, state.authentication.business.id),
-        ]);
+        await refreshSessionContext(token, state.authentication.business.id);
     }
 
     return true;
+}
+
+/**
+ * Subscription, permissions and unit are re-read on every navigation so role
+ * changes apply without signing out. A single navigation runs several loaders
+ * that each ask for this, so calls made within a few seconds share one refresh
+ * instead of repeating the same three requests.
+ */
+const SESSION_REFRESH_WINDOW_MS = 3000
+let sessionRefresh = { key: "", at: 0, promise: null }
+
+function refreshSessionContext(token, businessId) {
+  const key = `${token}:${businessId}`
+  const now = Date.now()
+  if (sessionRefresh.promise && sessionRefresh.key === key && now - sessionRefresh.at < SESSION_REFRESH_WINDOW_MS) {
+    return sessionRefresh.promise
+  }
+  const promise = Promise.all([
+    loadSubscriptionIntoStore(token, businessId),
+    loadPermissionsIntoStore(token, businessId),
+    loadUnitIntoStore(token, businessId),
+  ])
+  sessionRefresh = { key, at: now, promise }
+  return promise
 }
 export   const getUser = async(token) => {
     try {

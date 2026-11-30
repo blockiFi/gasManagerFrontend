@@ -13,6 +13,8 @@ import { AuthenticateUser, LoadAnalyticsData, LoadCostData, LoadDispensersData, 
 import { CAPABILITIES } from './lib/permissions.js';
 import { requireRouteCapability, requireLocationDetailCapability } from './lib/routeGuards.js';
 import AppShell from '@/components/layout/AppShell.jsx'
+import RouteError from '@/components/shell/RouteError.jsx'
+import { TooltipProvider } from '@/components/ui/tooltip.jsx'
 
 const LandingPage = lazy(() => import('./pages/Landing.jsx'))
 const HomePage = lazy(() => import('./pages/Home.jsx'))
@@ -32,10 +34,25 @@ const RolesPage = lazy(() => import('./pages/Roles.jsx'))
 const ImpersonatePage = lazy(() => import('./pages/Impersonate.jsx'))
 const DevUiPage = lazy(() => import('./pages/DevUi.jsx'))
 
+/** First paint while the session and the first page's data load. */
+function AppSplash() {
+  return (
+    <div className="grid min-h-screen place-items-center bg-background" role="status" aria-label="Loading Pump Master">
+      <div className="flex flex-col items-center gap-4">
+        <img src="/pump-master-logo.png" alt="" className="h-12 w-12 rounded-lg" />
+        <div className="h-1 w-32 overflow-hidden rounded-full bg-surface-muted">
+          <div className="h-full w-[38%] animate-nav-progress rounded-full bg-brand" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 const router = createBrowserRouter([
   {
     path: "/",
     element: <AppShell />,
+    errorElement: <RouteError fullScreen />,
     children: [
       {
         index: true,
@@ -71,6 +88,11 @@ const router = createBrowserRouter([
           return authenticated;
         },
         children : [
+         {
+          // Pathless wrapper: a page that fails to load shows an in-shell error
+          // and the navigation stays usable.
+          errorElement: <RouteError />,
+          children: [
           {
             path: "",
             loader : async () => {
@@ -197,6 +219,8 @@ const router = createBrowserRouter([
             },
             element : <AnalyticsPage />
           }
+          ]
+         }
         ]
 
 
@@ -209,11 +233,13 @@ const router = createBrowserRouter([
 createRoot(document.getElementById('root')).render(
   <StrictMode>
       <Provider store={store}>
-      <RouterProvider router={router} />
+      <TooltipProvider delayDuration={300}>
+        <RouterProvider router={router} fallbackElement={<AppSplash />} />
+      </TooltipProvider>
       <ToastContainer
         position="top-right"
-        autoClose={10000}
-        hideProgressBar={false}
+        autoClose={4000}
+        hideProgressBar
         newestOnTop={false}
         closeOnClick
         rtl={false}

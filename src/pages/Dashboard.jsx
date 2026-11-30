@@ -1,59 +1,112 @@
 import { Suspense, useEffect, useState } from "react"
-import { Link, Outlet, useSearchParams } from "react-router-dom"
-import { useSelector } from "react-redux"
+import { Outlet, useLocation, useSearchParams } from "react-router-dom"
 import { toast } from "react-toastify"
-import RouteFallback from "@/components/layout/RouteFallback"
-import ImpersonationBanner from "@/components/layout/ImpersonationBanner"
-import SideBar from "@/components/navigation/SideBar"
-import NavBar from "@/components/navigation/NavBar"
-import MiniSideBar from "@/components/navigation/MiniSideBar"
 
+import { PageSkeleton } from "@/components/patterns/States"
+import Banners from "@/components/shell/Banners"
+import CommandPalette from "@/components/shell/CommandPalette"
+import MobileNav from "@/components/shell/MobileNav"
+import { ShellDataProvider } from "@/components/shell/ShellData"
+import Sidebar from "@/components/shell/Sidebar"
+import TopBar from "@/components/shell/TopBar"
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
+import { cn } from "@/lib/utils"
+
+const COLLAPSE_KEY = "pm-sidebar-collapsed"
+
+const readCollapsed = () => {
+  try {
+    return localStorage.getItem(COLLAPSE_KEY) === "1"
+  } catch {
+    return false
+  }
+}
+
+/** Signed-in application shell: sidebar, top bar, banners and the routed page. */
 const Dashboard = () => {
-  const [sideBarOpen, setSideBarOpen] = useState(true)
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const subscription = useSelector((state) => state.authentication.subscription)
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   const [searchParams, setSearchParams] = useSearchParams()
+  const { pathname } = useLocation()
 
   useEffect(() => {
     if (searchParams.get("denied") === "1") {
       toast.warn("You don't have permission to access that page.")
-      setSearchParams({}, { replace: true })
+      const next = new URLSearchParams(searchParams)
+      next.delete("denied")
+      setSearchParams(next, { replace: true })
     }
   }, [searchParams, setSearchParams])
 
+  // Close the mobile menu after navigating.
+  useEffect(() => {
+    setMenuOpen(false)
+  }, [pathname])
+
+  const toggleCollapsed = () => {
+    setCollapsed((current) => {
+      const next = !current
+      try {
+        localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0")
+      } catch {
+        // Preference just won't persist.
+      }
+      return next
+    })
+  }
+
   return (
-    <div className="flex min-h-screen min-w-0 bg-slate-50">
-      {sideBarOpen ? (
-        <div className="fixed z-20 hidden h-screen w-64 flex-col border-r border-slate-200 bg-white shadow-sm lg:flex">
-          <SideBar handleClose={() => setSideBarOpen(false)} />
-        </div>
-      ) : null}
+    <ShellDataProvider>
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-brand focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-brand-foreground"
+      >
+        Skip to content
+      </a>
 
-      <div className="lg:hidden">
-        <MiniSideBar open={mobileMenuOpen} onOpenChange={setMobileMenuOpen} />
+      <div className="flex min-h-screen min-w-0 bg-background">
+        <aside
+          className={cn(
+            "fixed inset-y-0 left-0 z-40 hidden border-r border-border bg-surface transition-[width] duration-200 lg:block",
+            collapsed ? "w-14" : "w-60"
+          )}
+        >
+          <Sidebar collapsed={collapsed} onToggleCollapsed={toggleCollapsed} />
+        </aside>
+
+        <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+          <SheetContent side="left" className="w-72 max-w-[85vw] gap-0 p-0 sm:max-w-xs">
+            <SheetTitle className="sr-only">Menu</SheetTitle>
+            <SheetDescription className="sr-only">Main navigation</SheetDescription>
+            <Sidebar onNavigate={() => setMenuOpen(false)} />
+          </SheetContent>
+        </Sheet>
+
+        <div
+          className={cn(
+            "flex min-h-screen min-w-0 flex-1 flex-col transition-[margin] duration-200",
+            collapsed ? "lg:ml-14" : "lg:ml-60"
+          )}
+        >
+          <TopBar onOpenMenu={() => setMenuOpen(true)} onOpenSearch={() => setSearchOpen(true)} />
+          <Banners />
+          <main
+            id="main"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-24 pt-5 outline-none sm:px-6 lg:px-8 lg:pb-10 lg:pt-6"
+          >
+            <Suspense fallback={<PageSkeleton />}>
+              <Outlet />
+            </Suspense>
+          </main>
+        </div>
+
+        <MobileNav onOpenMenu={() => setMenuOpen(true)} />
       </div>
 
-      <div className={`flex min-h-screen min-w-0 flex-1 flex-col ${sideBarOpen ? "lg:ml-64" : ""}`}>
-        <NavBar
-          mobileMenuOpen={mobileMenuOpen}
-          onToggleMobileMenu={() => setMobileMenuOpen((o) => !o)}
-        />
-        <ImpersonationBanner />
-        {subscription?.on_trial ? (
-          <div className="border-b border-amber-200 bg-amber-50 px-6 py-2 text-center text-sm text-amber-900 lg:px-8">
-            Free trial: {subscription.trial_days_left} day(s) remaining.{" "}
-            <Link to="/dashboard/subscribe" className="font-semibold underline hover:text-amber-950">
-              View plans
-            </Link>
-          </div>
-        ) : null}
-        <div className="flex-1 overflow-y-auto px-6 py-6 lg:px-8">
-          <Suspense fallback={<RouteFallback />}>
-            <Outlet />
-          </Suspense>
-        </div>
-      </div>
-    </div>
+      <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
+    </ShellDataProvider>
   )
 }
 

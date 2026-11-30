@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { getTankTier } from "./dispenserLevel"
 import { formatMoney, formatNumber, formatPercent, formatQuantity, levelTier } from "./format"
 
 describe("format", () => {
@@ -28,7 +29,14 @@ describe("format", () => {
   it("tiers tank levels on the 30% low rule", () => {
     expect(levelTier(29.9)).toBe("low")
     expect(levelTier(30)).toBe("watch")
-    expect(levelTier(49.9)).toBe("watch")
-    expect(levelTier(50)).toBe("ok")
+    expect(levelTier(59.9)).toBe("watch")
+    expect(levelTier(60)).toBe("ok")
+  })
+
+  it("agrees with the existing tank tier rule at every percentage", () => {
+    const map = { low: "low", warn: "watch", ok: "ok" }
+    for (let p = 0; p <= 100; p += 1) {
+      expect(levelTier(p)).toBe(map[getTankTier(p)])
+    }
   })
 })

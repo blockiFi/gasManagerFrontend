@@ -10,6 +10,12 @@
       content="Pump Master — live tank levels, sales, supplies, and profit across all your gas retail locations in one dashboard."
     />
     <title>Pump Master — Run every station on one dashboard</title>
+    <script>
+      // Apply the saved theme before first paint to avoid a flash.
+      try {
+        if (localStorage.getItem("pm-theme") === "dark") document.documentElement.classList.add("dark")
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
