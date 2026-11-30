@@ -10,7 +10,6 @@ const BarChartView = ({data}) => {
     setActiveIndex(index);
   };
   const safeData = Array.isArray(data) ? data : [];
-  const activeItem = safeData.length > 0 ? safeData[activeIndex] : null;
   const formatResponse = (dateV , amount) => {
     var date = new Date(dateV);
           

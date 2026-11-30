@@ -183,7 +183,7 @@ export default function RolesPage() {
       </div>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent variant="panel" size="lg">
           <DialogHeader>
             <DialogTitle>{editing ? "Edit role" : "Create role"}</DialogTitle>
           </DialogHeader>
@@ -196,7 +196,7 @@ export default function RolesPage() {
             onPermissionsChange={setPermissions}
             disabled={saving}
           />
-          <DialogFooter>
+          <DialogFooter className="mt-auto gap-2">
             <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>
               Cancel
             </Button>

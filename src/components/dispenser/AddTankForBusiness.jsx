@@ -105,7 +105,7 @@ const AddTankForBusiness = ({
           Add tank
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-md">
+      <DialogContent variant="panel">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Droplets className="h-5 w-5 text-sky-600" aria-hidden />
@@ -184,7 +184,7 @@ const AddTankForBusiness = ({
               {errors.capacity ? <p className="text-xs text-rose-600">Capacity is required.</p> : null}
             </div>
 
-            <DialogFooter className="gap-2 sm:gap-0">
+            <DialogFooter className="mt-auto gap-2">
               <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
                 Cancel
               </Button>

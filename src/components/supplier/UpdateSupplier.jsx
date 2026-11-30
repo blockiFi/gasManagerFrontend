@@ -58,7 +58,7 @@ const UpdateSupplier = ({ supplier, onSuccess }) => {
           Edit
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+      <DialogContent variant="panel">
         <DialogHeader>
           <DialogTitle>Edit supplier</DialogTitle>
           <DialogDescription>Update contact or bank details for {supplier.name}.</DialogDescription>
@@ -174,7 +174,7 @@ const UpdateSupplier = ({ supplier, onSuccess }) => {
                   </p>
                 )}
               </div>
-              <DialogFooter>
+              <DialogFooter className="mt-auto gap-2">
                 <Button type="submit" className="bg-indigo-600 hover:bg-indigo-700" disabled={loading}>
                   {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Save changes

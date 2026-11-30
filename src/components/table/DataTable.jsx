@@ -241,7 +241,7 @@ export const buildDataTableColumns = (unitLabel) => [
               <ViewReciept
                 salesID={row.original.id}
                 businessID={row.original.business_id}
-                LocationID={row.original.location_id}
+                locationID={row.original.location_id}
               />
               <Can capability={CAPABILITIES.SALES_CONFIRM_PAYMENT}>
                 <ConfirmPayment

@@ -73,7 +73,7 @@ const AddEmployee = ({business_id}) => {
               Add user
             </Button>
           </DialogTrigger>
-          <DialogContent className="rounded-2xl sm:max-w-[425px]">
+          <DialogContent variant="panel">
             <DialogHeader>
             <DialogTitle className="text-xl font-semibold tracking-tight">Add user</DialogTitle>
               {error ? (
@@ -117,7 +117,7 @@ const AddEmployee = ({business_id}) => {
               )}
               </div>
             </div>
-            <DialogFooter className="gap-2 sm:gap-0">
+            <DialogFooter className="mt-auto gap-2">
               <Button type="submit" disabled={loading} className="bg-indigo-600 hover:bg-indigo-700">
                 {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
                 {loading ? "Adding…" : "Add user"}

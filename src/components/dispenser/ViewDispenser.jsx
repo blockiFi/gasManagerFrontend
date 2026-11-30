@@ -93,7 +93,7 @@ const ViewDispenser = ({ dispenser, triggerVariant = "outline" }) => {
           )}
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent variant="panel">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Fuel className="h-5 w-5 text-indigo-600" aria-hidden />

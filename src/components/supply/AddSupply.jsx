@@ -128,7 +128,7 @@ const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null
           Add supply
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+      <DialogContent variant="panel">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Package className="h-5 w-5 text-indigo-600" aria-hidden />
@@ -297,7 +297,7 @@ const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null
                   </p>
                 )}
               </div>
-              <DialogFooter>
+              <DialogFooter className="mt-auto gap-2">
                 <Button
                   type="submit"
                   className="bg-indigo-600 hover:bg-indigo-700"

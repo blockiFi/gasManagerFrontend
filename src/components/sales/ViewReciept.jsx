@@ -18,11 +18,6 @@ const ViewReciept = ({businessID , locationID , salesID}) => {
     const [receipts , SetReceipts] = useState([])
     const [error ,setError] = useState();
     const token = useSelector((state) => state.authentication.token);
-    const zoomProps = {
-       zoomWidth: 500, // Width of the zoomed image
-        imgAlt: 'Zoomed Image',
-        className: 'image-zoom'
-    };
 
 
      useEffect(()=> {

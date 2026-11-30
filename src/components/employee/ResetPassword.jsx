@@ -43,7 +43,7 @@ const ResetPassword = ({user}) => {
                 }else{
                     setError("Error Occured While Setting Password  !!!");
                 }
-            }).catch((error)=>{
+            }) .catch(() =>{
                 setError("Error Occured While Setting Password !!!");
 
             })

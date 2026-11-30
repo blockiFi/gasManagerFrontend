@@ -2,7 +2,7 @@ import {
   differenceInCalendarDays,
   
   endOfQuarter,
-  endOfWeek,
+  
   
   getDayOfYear,
   getDaysInMonth,
@@ -11,7 +11,7 @@ import {
   startOfMonth,
   startOfQuarter,
   startOfWeek,
-  startOfYear,
+  
 } from "date-fns"
 import { nextPeriodDisplayLabel, parseGroupSortKey } from "@/lib/utils"
 
@@ -296,7 +296,6 @@ export function periodElapsedFraction(group, timeframe, now = new Date()) {
 
   if (tf === "weekly" || /^\d{4}-\d{2}-\d{2}$/.test(group)) {
     const start = startOfWeek(ref, { weekStartsOn: 1 })
-    const end = endOfWeek(ref, { weekStartsOn: 1 })
     const totalDays = 7
     const elapsed = Math.min(
       totalDays,
@@ -339,7 +338,6 @@ export function periodElapsedFraction(group, timeframe, now = new Date()) {
   }
 
   if (tf === "yearly" || /^\d{4}$/.test(group)) {
-    const start = startOfYear(ref)
     const totalDays = getDaysInYear(ref)
     const elapsed = Math.min(totalDays, getDayOfYear(today))
     return {

@@ -116,7 +116,7 @@ const TransferSupply = ({ supply, onSuccess }) => {
           Transfer
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[480px]">
+      <DialogContent variant="panel">
         <DialogHeader>
           <DialogTitle>Transfer gas to another tank</DialogTitle>
           <DialogDescription>
@@ -187,7 +187,7 @@ const TransferSupply = ({ supply, onSuccess }) => {
                     {error}
                   </p>
                 )}
-                <DialogFooter className="gap-2 sm:gap-0">
+                <DialogFooter className="mt-auto gap-2">
                   <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={submitting}>
                     Cancel
                   </Button>

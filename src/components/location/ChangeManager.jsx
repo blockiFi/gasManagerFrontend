@@ -25,7 +25,6 @@ const ChangeManager = ({users =[] , business_id , location_id , isOpen, onOpenCh
       const refresh = () => {
         setSuccess(null)
     }
-      const [startDate, setStartDate] = useState(new Date());
       const [loading, setLoading] = useState(false);
       const [success, setSuccess] = useState();
       const [error, setError] = useState();
@@ -44,7 +43,7 @@ const ChangeManager = ({users =[] , business_id , location_id , isOpen, onOpenCh
                         setError("Error Occured While Changing Manager!!!");
                         setLoading(false);
                     }
-                }).catch((error)=>{
+                }) .catch(() =>{
                     setError("Error Occured While Changing Manager!!!");
                     setLoading(false);
 
@@ -58,7 +57,7 @@ const ChangeManager = ({users =[] , business_id , location_id , isOpen, onOpenCh
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
    
-    <DialogContent className="sm:max-w-md">
+    <DialogContent variant="panel">
       <DialogHeader>
         <DialogTitle>Change Manager</DialogTitle>
         {error && <DialogDescription>{error}</DialogDescription>}

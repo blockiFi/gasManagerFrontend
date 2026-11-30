@@ -16,6 +16,15 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import { Field } from "@/components/ui/field"
 import { AffixInput, Input } from "@/components/ui/input"
 import {
@@ -255,6 +264,35 @@ export default function DevUi() {
             <TableSkeleton rows={4} />
           </TabsContent>
         </Tabs>
+      </Section>
+
+      <Section title="Side panel" description="Create, edit and inspect in a panel. Centred dialogs are for short confirmations.">
+        <Dialog defaultOpen={new URLSearchParams(window.location.search).get("panel") === "1"}>
+          <DialogTrigger asChild>
+            <Button variant="secondary">Open panel</Button>
+          </DialogTrigger>
+          <DialogContent variant="panel">
+            <DialogHeader>
+              <DialogTitle>Set selling price</DialogTitle>
+              <DialogDescription>The new price applies to sales recorded from now on.</DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4">
+              <Field label="Location">
+                <NativeSelect defaultValue="Sauka">
+                  <option>Sauka</option>
+                  <option>Sabo Iddo</option>
+                </NativeSelect>
+              </Field>
+              <Field label="Price per kg" hint="Current price ₦1,250.">
+                <AffixInput prefix="₦" defaultValue="1300" inputMode="decimal" />
+              </Field>
+            </div>
+            <DialogFooter className="mt-auto gap-2">
+              <Button variant="ghost">Cancel</Button>
+              <Button>Save price</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </Section>
 
       <Section title="States">

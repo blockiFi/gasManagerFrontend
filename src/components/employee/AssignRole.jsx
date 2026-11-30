@@ -81,7 +81,7 @@ export default function AssignRole({ user, businessId }) {
           Assign role
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent variant="panel">
         <DialogHeader>
           <DialogTitle>Assign role</DialogTitle>
           <DialogDescription>
@@ -126,7 +126,7 @@ export default function AssignRole({ user, businessId }) {
             </div>
           </div>
         )}
-        <DialogFooter>
+        <DialogFooter className="mt-auto gap-2">
           <Button type="button" variant="outline" onClick={() => setOpen(false)}>
             Cancel
           </Button>

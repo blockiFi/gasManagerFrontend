@@ -77,7 +77,7 @@ const Addlocation = ({ business_id, users }) => {
           Add location
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent variant="panel">
         <DialogHeader>
           <DialogTitle>Add location</DialogTitle>
           <DialogDescription>Create a new site and choose who manages it.</DialogDescription>
@@ -114,7 +114,7 @@ const Addlocation = ({ business_id, users }) => {
                 ))}
               </NativeSelect>
             </Field>
-            <DialogFooter className="gap-2">
+            <DialogFooter className="mt-auto gap-2">
               <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>

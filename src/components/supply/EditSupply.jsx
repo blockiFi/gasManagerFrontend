@@ -124,7 +124,7 @@ const EditSupply = ({ supply, business_id, locations, suppliers, onSuccess }) =>
           Edit
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+      <DialogContent variant="panel">
         <DialogHeader>
           <DialogTitle>Edit pending supply</DialogTitle>
           <DialogDescription>
@@ -220,7 +220,7 @@ const EditSupply = ({ supply, business_id, locations, suppliers, onSuccess }) =>
               {...register("note")}
             />
           </div>
-          <DialogFooter>
+          <DialogFooter className="mt-auto gap-2">
             <Button
               type="button"
               variant="outline"

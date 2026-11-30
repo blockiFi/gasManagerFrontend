@@ -95,7 +95,7 @@ const AddDispenser = ({ business_id, location_id }) => {
           Add dispenser
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent variant="panel">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Fuel className="h-5 w-5 text-indigo-600" aria-hidden />
@@ -142,7 +142,7 @@ const AddDispenser = ({ business_id, location_id }) => {
             {errors.name ? <p className="text-xs text-rose-600">Pump name is required.</p> : null}
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="mt-auto gap-2">
             <Button type="submit" disabled={loading || tanksLoading || tanks.length === 0} className="gap-2">
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Add dispenser

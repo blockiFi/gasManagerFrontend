@@ -71,7 +71,7 @@ const AddTank = ({ business_id, location_id }) => {
           Add tank
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent variant="panel">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Droplets className="h-5 w-5 text-sky-600" aria-hidden />
@@ -106,7 +106,7 @@ const AddTank = ({ business_id, location_id }) => {
             {errors.capacity ? <p className="text-xs text-rose-600">Capacity is required.</p> : null}
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="mt-auto gap-2">
             <Button type="submit" disabled={loading} className="gap-2">
               {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
               Save tank

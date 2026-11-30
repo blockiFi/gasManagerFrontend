@@ -48,7 +48,7 @@ const ConfirmSupply = ({ supply, onSuccess }) => {
                 }else{
                     setError("Error Occured While Adding Supply Check  Data!!!");
                 }
-            }).catch((error)=>{
+            }) .catch(() =>{
                 setError("Error Occured While Adding Supply Check  Data!!!");
 
             })
