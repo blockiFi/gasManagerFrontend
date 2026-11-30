@@ -12,7 +12,8 @@
  * Values are HSL channels so Tailwind opacity modifiers work.
  */
 @layer base {
-  :root {
+  :root,
+  .theme-light {
     /* Surfaces */
     --background: 60 23% 97%;
     --surface: 0 0% 100%;

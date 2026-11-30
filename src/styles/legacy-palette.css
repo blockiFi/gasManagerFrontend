@@ -6,7 +6,8 @@
  * deleted in the hardening phase once no legacy class remains.
  */
 @layer base {
-  :root {
+  :root,
+  .theme-light {
     --n-50: 50 21% 96%;
     --n-100: 48 16% 93%;
     --n-200: 45 14% 89%;
