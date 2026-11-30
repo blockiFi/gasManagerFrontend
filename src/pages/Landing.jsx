@@ -1,10 +1,8 @@
 import LandingNav from "@/components/landing/LandingNav"
 import Hero from "@/components/landing/Hero"
-import LogoStrip from "@/components/landing/LogoStrip"
 import FeatureGrid from "@/components/landing/FeatureGrid"
 import HowItWorks from "@/components/landing/HowItWorks"
 import ProductShowcase from "@/components/landing/ProductShowcase"
-import Testimonial from "@/components/landing/Testimonial"
 import PricingTeaser from "@/components/landing/PricingTeaser"
 import FAQ from "@/components/landing/FAQ"
 import FinalCTA from "@/components/landing/FinalCTA"
@@ -16,11 +14,9 @@ export default function Landing() {
       <LandingNav />
       <main>
         <Hero />
-        <LogoStrip />
         <FeatureGrid />
         <HowItWorks />
         <ProductShowcase />
-        <Testimonial />
         <PricingTeaser />
         <FAQ />
         <FinalCTA />

@@ -14,43 +14,10 @@ import { EmptyState, InlineAlert } from "@/components/patterns/States"
 import { useShellData } from "@/components/shell/ShellData"
 import usePermissions from "@/hooks/usePermissions"
 import useUnit from "@/hooks/useUnit"
-import { mergeTankIntoDispenser, getDispenserFillPercent } from "@/lib/dispenserLevel"
 import { formatMoney, formatNumber, formatPercent, formatQuantity } from "@/lib/format"
+import { stockForLocation } from "@/lib/locationStock"
 import { CAPABILITIES } from "@/lib/permissions"
 import { cn } from "@/lib/utils"
-
-const isActive = (d) => d.active === 1
-
-/**
- * Stock figures for one location. Capacity and availability follow the same
- * rules the overview has always used: capacity is summed over active
- * dispensers, availability counts each tank once.
- */
-function stockFor(location) {
-  const dispensers = Array.isArray(location?.dispensers) ? location.dispensers : []
-  let capacity = 0
-  let available = 0
-  let activePumps = 0
-  let lowTanks = 0
-  const seenTankIds = new Set()
-
-  for (const dispenser of dispensers) {
-    if (!isActive(dispenser)) continue
-    activePumps += 1
-    const view = mergeTankIntoDispenser(dispenser)
-    capacity += Number(view.capacity) || 0
-    const tankId = String(view.tank_id ?? view.tank?.id ?? "")
-    if (!tankId || seenTankIds.has(tankId)) continue
-    seenTankIds.add(tankId)
-    const level = Number(view.current_level) || 0
-    available += level
-    const tankCapacity = Number(view.capacity) || 0
-    if (tankCapacity > 0 && getDispenserFillPercent(tankCapacity, level) < 30) lowTanks += 1
-  }
-
-  const percent = capacity > 0 ? Number(((available / capacity) * 100).toFixed(2)) : 0
-  return { capacity, available: Number(available.toFixed(2)), activePumps, lowTanks, percent }
-}
 
 /** Ranked horizontal bars: who sold what, largest first. */
 function LocationRanking({ rows }) {
@@ -119,7 +86,7 @@ const Locations = () => {
     return salesData.data.map((loc) => {
       const full = locationsById[String(loc.id)]
       const dispensers = loc.dispensers ?? full?.dispensers
-      return { ...loc, dispensers, locked: full?.locked ?? false, stock: stockFor({ dispensers }) }
+      return { ...loc, dispensers, locked: full?.locked ?? false, stock: stockForLocation({ dispensers }) }
     })
   }, [salesData, locationsById])
 
@@ -129,7 +96,7 @@ const Locations = () => {
     let available = 0
     let activePumps = 0
     for (const loc of locations?.data ?? []) {
-      const stock = stockFor(loc)
+      const stock = stockForLocation(loc)
       capacity += stock.capacity
       available += stock.available
       activePumps += stock.activePumps
