@@ -1,4 +1,5 @@
 import DoubleLineChart from "@/components/charts/DoubleLineChart"
+import { NativeSelect } from "@/components/ui/select"
 import ObtionSelector from "@/components/ObtionSelector"
 import AnalyticsKpiStrip from "@/components/analytic/AnalyticsKpiStrip"
 import { getSalesByGroup } from "@/lib/request"
@@ -251,8 +252,7 @@ const Analytic = ({ locations }) => {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              className="h-10 min-w-[180px] rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 shadow-sm focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            <NativeSelect
               value={activeLocation.id}
               onChange={(e) => handleLocationChange(e.target.value)}
             >
@@ -262,7 +262,7 @@ const Analytic = ({ locations }) => {
                   {location.name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
             <button
               type="button"
               onClick={() => loadAllLocations()}

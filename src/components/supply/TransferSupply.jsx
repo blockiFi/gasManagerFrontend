@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button"
+import { NativeSelect } from "@/components/ui/select"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -143,9 +144,8 @@ const TransferSupply = ({ supply, onSuccess }) => {
                 ) : (
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor="transfer-dest">Destination dispenser</Label>
-                    <select
+                    <NativeSelect
                       id="transfer-dest"
-                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
                       value={destinationId}
                       onChange={(e) => setDestinationId(e.target.value)}
                     >
@@ -154,7 +154,7 @@ const TransferSupply = ({ supply, onSuccess }) => {
                           {d.name ?? `Dispenser #${d.id}`}
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </div>
                 )}
                 <div className="flex flex-col gap-1.5">

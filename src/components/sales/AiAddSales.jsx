@@ -1,5 +1,6 @@
 "use client"
 
+import { NativeSelect } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -15,11 +16,6 @@ import { toast } from "react-toastify"
 import useUnit from "@/hooks/useUnit"
 import { dispenserRequiresOpeningReadings } from "@/lib/dispenserLevel"
 import PriceOverrideDialog, { isPriceThresholdError } from "./PriceOverrideDialog"
-
-const selectClass = cn(
-  "flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm",
-  "ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"
-)
 
 const fileInputClass = cn(
   "flex h-10 w-full cursor-pointer rounded-md border border-dashed border-slate-300 bg-slate-50/80 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-indigo-700 hover:border-slate-400 hover:bg-slate-50"
@@ -219,21 +215,20 @@ const AiAddSales = ({ dispensers = {} }) => {
       <form className="space-y-5" onSubmit={handleSubmit(onSubmit)}>
         <div className="space-y-2">
           <Label className="text-sm font-medium text-slate-700">Dispenser</Label>
-          <select
+          <NativeSelect
             {...dispenserField}
             onChange={(e) => {
               dispenserField.onChange(e)
               setSelectedDispenser(e.target.value)
               refreshData()
             }}
-            className={selectClass}
           >
             {list.map((dispenser) => (
               <option value={dispenser.id} key={dispenser.id}>
                 {dispenser.name}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           {errors.dispenser_id?.type === "required" ? (
             <p role="alert" className="text-xs font-medium text-rose-600">
               Select a dispenser

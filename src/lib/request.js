@@ -218,7 +218,6 @@ export   const getUser = async(token) => {
          error: [`Authenication Failed!!! ${response.status}`]}
      }
     } catch (error) {
-     console.log(error)
      return { success : false,
         error: ["Error getting data"]}
     
@@ -238,7 +237,6 @@ try {
        error: [`Authenication Failed!!! ${response.status}`]}
    }
   } catch (error) {
-   console.log(error)
    return { success : false,
       error: error.response.data.errors || ["Error getting data"],
       errorType: error.response?.data?.error_type ?? null}
@@ -259,7 +257,6 @@ try {
         error: [`Authenication Failed!!! ${response.status}`]}
     }
    } catch (error) {
-    console.log(error)
     return { success : false,
        error: error.response.data.errors || ["Error getting data"]}
    
@@ -281,7 +278,6 @@ export   const UserLogin = async(email ,password ) => {
          error: [`Authenication Failed!!! ${response.status}`]}
      }
     } catch (error) {
-     console.log(error)
      return { success : false,
         error: error.response.data.errors || ["Error getting data"]}
     
@@ -314,7 +310,6 @@ export const getLocationSalesBreakdown = async (token, businessId, locationId) =
     }
     return { success: false, error: ["Could not load location sales overview"] }
   } catch (error) {
-    console.log(error)
     return {
       success: false,
       error: error.response?.data?.errors || ["Could not load location sales overview"],
@@ -541,7 +536,6 @@ export   const getAllLocationOperationalCostSummery = async(token ,businessId ) 
         error: "User Have no Location"}
     }
    } catch (error) {
-    console.log(error)
     return { success : false,
        error: "User Have no Location"}
    
@@ -565,7 +559,6 @@ export   const getBusinessSettings = async(token ,businessId ) => {
         error: "User Have no Location"}
     }
    } catch (error) {
-    console.log(error)
     return { success : false,
        error: "User Have no Location"}
    
@@ -586,7 +579,6 @@ export   const getBusinessUsers = async(token ,businessId ) => {
         error: "User Have no Location"}
     }
    } catch (error) {
-    console.log(error)
     return { success : false,
        error: "User Have no Location"}
    
@@ -607,7 +599,6 @@ export   const getBusinessLocations = async(token ,businessId  , param = '') => 
          error: "User Have no Location"}
      }
     } catch (error) {
-     console.log(error)
      return { success : false,
         error: "User Have no Location"}
     
@@ -635,7 +626,6 @@ export   const getBusinessLocations = async(token ,businessId  , param = '') => 
             error: "User Have no Busines"}
         }
        } catch (error) {
-        console.log(error)
        }
  }
 
@@ -657,7 +647,6 @@ export const getMonthSalesData = async (_token, businessId, locationId, month, y
     }
     return { success: false, data: null }
   } catch (error) {
-    console.log(error)
     return { success: false, data: null, error: error.response?.data ?? error.message }
   }
 }
@@ -672,7 +661,6 @@ export const getAllBusinessDispensers = async (token) => {
     }
     return { success: false, data: [], error: "Could not load dispensers." };
   } catch (error) {
-    console.log(error);
     return {
       success: false,
       data: [],
@@ -772,7 +760,6 @@ export const getBusinessSuppliers = async (token , business_id) => {
             error: "User Have no Busines"}
         }
        } catch (error) {
-        console.log(error)
         return { success : false,
             error: "Something happened "}
        }
@@ -798,7 +785,6 @@ export const getSalesByGroup = async (token , business_id , location_id ,groupPa
            error: "User Have no Busines"}
        }
       } catch (error) {
-       console.log(error)
        return { success : false,
            error: "Something happened "}
       }
@@ -820,7 +806,6 @@ export const getBusinessSupplies = async (token , business_id) => {
            error: "User Have no Busines"}
        }
       } catch (error) {
-       console.log(error)
        return { success : false,
            error: "Something happened "}
       }
@@ -838,7 +823,6 @@ export const getSupplyDetails = async (token, business_id, supply_id) => {
     }
     return { success: false, error: "Could not load supply details." }
   } catch (error) {
-    console.log(error)
     return {
       success: false,
       error: error?.response?.data?.errors?.[0] ?? "Could not load supply details.",

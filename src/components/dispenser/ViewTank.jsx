@@ -190,7 +190,7 @@ const ViewTank = ({ dispenser, tank, triggerVariant = "ghost" }) => {
                 key={label}
                 className="rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-center"
               >
-                <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">{label}</p>
+                <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{label}</p>
                 <p className="mt-1 text-sm font-semibold tabular-nums text-slate-900">{value}</p>
               </div>
             ))}

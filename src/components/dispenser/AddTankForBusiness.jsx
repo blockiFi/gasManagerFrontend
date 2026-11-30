@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button"
+import { NativeSelect } from "@/components/ui/select"
 import {
   Dialog,
   DialogContent,
@@ -144,9 +145,8 @@ const AddTankForBusiness = ({
 
             <div className="space-y-2">
               <Label htmlFor="add-tank-loc">Location</Label>
-              <select
+              <NativeSelect
                 id="add-tank-loc"
-                className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/20"
                 {...register("location_id", { required: true })}
               >
                 {locations.map((loc) => (
@@ -154,7 +154,7 @@ const AddTankForBusiness = ({
                     {loc.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
 
             <div className="space-y-2">

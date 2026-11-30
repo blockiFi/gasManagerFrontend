@@ -39,14 +39,11 @@ const AddEmployee = ({business_id}) => {
       const onSubmit = async (data) => {
         
         data.business_id = business_id;
-        console.log(data)
         
-            console.log(data)
             setLoading(true)
            try {
             axios.post("api/business/users/add_employee" , data ,{ headers: {"Authorization" : `Bearer ${token}`} } ).then((responce)=>{
                
-                console.log(responce)
                 setLoading(false)
                 setError("");
                 if(responce.status){
@@ -57,13 +54,11 @@ const AddEmployee = ({business_id}) => {
                     setError("Error Occured While Adding Employee  !!!");
                 }
             }).catch((err)=>{
-                console.log(err)
                 setLoading(false);
                 setError("Error Occured While Adding Employee !!!");
 
             })
            } catch (err) {
-            console.log(err)
            }
         
 

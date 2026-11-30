@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
+import { NativeSelect } from "@/components/ui/select"
 import { ChevronDownIcon } from "@radix-ui/react-icons"
 import {
   flexRender,
@@ -25,7 +26,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { cn, formatCurrency } from "@/lib/utils"
+import { formatCurrency } from "@/lib/utils"
 import { format } from "date-fns"
 import { Label } from "@/components/ui/label"
 import { ListFilter, MapPin, Package, Search } from "lucide-react"
@@ -268,11 +269,6 @@ const createColumns = (onSupplyUpdated, showLocationColumn, unitLabel, tableCont
   },
 ]
 
-const selectClass = cn(
-  "h-10 min-w-[200px] rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 shadow-sm",
-  "focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-)
-
 function matchesLocationFilter(row, locationId) {
   if (!locationId) return true
   const lid = String(locationId)
@@ -403,9 +399,8 @@ const SupplyTable = ({
                 Location
               </Label>
               <MapPin className="hidden h-4 w-4 shrink-0 text-slate-400 sm:block" aria-hidden />
-              <select
+              <NativeSelect
                 id="supply-location-filter"
-                className={selectClass}
                 value={locationFilterId}
                 onChange={(e) => setLocationFilterId(e.target.value)}
                 aria-label="Filter supplies by location"
@@ -416,7 +411,7 @@ const SupplyTable = ({
                     {loc.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
           ) : null}
 

@@ -2,8 +2,8 @@ import { BRAND_LOGO_SRC, BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand"
 import { cn } from "@/lib/utils"
 
 const sizeMap = {
-  sm: { img: "h-8 w-8", text: "text-sm", tagline: "text-[10px]" },
-  md: { img: "h-9 w-9", text: "text-sm", tagline: "text-[11px]" },
+  sm: { img: "h-8 w-8", text: "text-sm", tagline: "text-xs" },
+  md: { img: "h-9 w-9", text: "text-sm", tagline: "text-xs" },
   lg: { img: "h-12 w-12", text: "text-lg", tagline: "text-xs" },
 }
 

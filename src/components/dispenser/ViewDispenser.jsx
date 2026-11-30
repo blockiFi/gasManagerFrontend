@@ -106,7 +106,7 @@ const ViewDispenser = ({ dispenser, triggerVariant = "outline" }) => {
 
         <div className="flex flex-col gap-4">
           <div className="rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2">
-            <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">Linked tank</p>
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Linked tank</p>
             <p className="mt-1 text-sm font-semibold text-slate-900">{tankLabel}</p>
           </div>
 

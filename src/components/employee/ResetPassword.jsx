@@ -34,12 +34,9 @@ const ResetPassword = ({user}) => {
 
         data.business_id = user.business_id;
         data.user_id =  user.user_id;
-        console.log(data)
         
-            console.log(data)
             setLoading(true)
             axios.post("api/business/users/reset_password" , data ,{ headers: {"Authorization" : `Bearer ${token}`} } ).then((responce)=>{
-                console.log(responce)
                 setLoading(false)
                 if(responce.status){
                     setSuccess("Password Set Successfully!!!");
@@ -47,7 +44,6 @@ const ResetPassword = ({user}) => {
                     setError("Error Occured While Setting Password  !!!");
                 }
             }).catch((error)=>{
-                console.log(error)
                 setError("Error Occured While Setting Password !!!");
 
             })

@@ -31,7 +31,7 @@ const DispenserData = ({ dispenser, compact = false, tankLabel }) => {
           </h3>
           <div className="mt-0.5 flex items-center gap-1.5 text-slate-500">
             {icon}
-            <span className="text-[11px] font-medium text-slate-500">
+            <span className="text-xs font-medium text-slate-500">
               {tankLabel ?? "Dispenser"}
             </span>
           </div>

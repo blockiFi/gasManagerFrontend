@@ -62,7 +62,7 @@ const PriceTooltip = ({ active, payload }) => {
         ₦{formatCurrency(price)}
       </p>
       {isActiveRow(row) ? (
-        <span className="mt-2 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-100">
+        <span className="mt-2 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-100">
           Current price
         </span>
       ) : null}
@@ -143,19 +143,19 @@ const PriceChart = ({ data = [] }) => {
       {stats ? (
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-xl border border-slate-200/80 bg-white px-3 py-2.5">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Latest</p>
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Latest</p>
             <p className="mt-1 text-sm font-semibold tabular-nums text-slate-900 sm:text-base">
               ₦{formatCurrency(stats.last)}
             </p>
           </div>
           <div className="rounded-xl border border-slate-200/80 bg-white px-3 py-2.5">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Starting</p>
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Starting</p>
             <p className="mt-1 text-sm font-semibold tabular-nums text-slate-900 sm:text-base">
               ₦{formatCurrency(stats.first)}
             </p>
           </div>
           <div className="rounded-xl border border-slate-200/80 bg-white px-3 py-2.5">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Change</p>
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Change</p>
             <p
               className={`mt-1 text-sm font-semibold tabular-nums sm:text-base ${
                 stats.delta >= 0 ? "text-emerald-700" : "text-rose-700"
@@ -165,7 +165,7 @@ const PriceChart = ({ data = [] }) => {
             </p>
           </div>
           <div className="rounded-xl border border-slate-200/80 bg-white px-3 py-2.5">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Records</p>
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Records</p>
             <p className="mt-1 text-sm font-semibold tabular-nums text-slate-900 sm:text-base">
               {stats.count}
             </p>

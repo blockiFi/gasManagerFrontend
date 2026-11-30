@@ -1,4 +1,5 @@
 import AddSupplier from "@/components/supplier/AddSupplier"
+import StatCard from "@/components/patterns/StatCard"
 import SupplierListItem from "@/components/supplier/SupplierListItem"
 import UpdateSupplier from "@/components/supplier/UpdateSupplier"
 import Can from "@/components/Auth/Can"
@@ -12,7 +13,6 @@ import { Button } from "@/components/ui/button"
 import { getBusinessSuppliers, getBusinessSupplies } from "@/lib/request"
 import { CAPABILITIES } from "@/lib/permissions"
 import { formatCurrency } from "@/lib/utils"
-import { setActiveMenu } from "@/store/MenuSlice"
 import {
   Building2,
   CreditCard,
@@ -24,8 +24,8 @@ import {
   Wallet,
 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { useDispatch, useSelector } from "react-redux"
-import { useLoaderData, useLocation } from "react-router-dom"
+import { useSelector } from "react-redux"
+import { useLoaderData, } from "react-router-dom"
 import useUnit from "@/hooks/useUnit"
 
 const STATUS_TABS = [
@@ -34,32 +34,6 @@ const STATUS_TABS = [
   { id: "open", label: "Open" },
   { id: "closed", label: "Closed" },
 ]
-
-const StatCard = ({ label, value, hint, icon: Icon, accent = "indigo" }) => {
-  const accents = {
-    indigo: { bg: "bg-indigo-50", text: "text-indigo-600", ring: "ring-indigo-100" },
-    emerald: { bg: "bg-emerald-50", text: "text-emerald-600", ring: "ring-emerald-100" },
-    slate: { bg: "bg-slate-100", text: "text-slate-600", ring: "ring-slate-200" },
-  }
-  const tone = accents[accent] ?? accents.indigo
-
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-slate-500">{label}</p>
-          <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-slate-900">{value}</p>
-          {hint ? <p className="mt-1 text-xs text-slate-400">{hint}</p> : null}
-        </div>
-        <span
-          className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ring-1 ${tone.bg} ${tone.text} ${tone.ring}`}
-        >
-          <Icon className="h-5 w-5" aria-hidden />
-        </span>
-      </div>
-    </div>
-  )
-}
 
 function matchesSupplier(supply, supplierId) {
   return (
@@ -115,9 +89,6 @@ const Suppliers = () => {
   const business = useSelector((state) => state.authentication.business)
   const token = useSelector((state) => state.authentication.token)
   const { suppliers: suppliersResult, supplies: suppliesResult } = useLoaderData()
-  const dispatch = useDispatch()
-  const location = useLocation()
-  const menu = useSelector((state) => state.menu.menu)
 
   const [supplierList, setSupplierList] = useState([])
   const [supplyList, setSupplyList] = useState([])
@@ -125,10 +96,6 @@ const Suppliers = () => {
   const [statusFilter, setStatusFilter] = useState("all")
   const [loadingData, setLoadingData] = useState(false)
 
-  useEffect(() => {
-    const hit = menu.find((item) => item.route === location.pathname)
-    if (hit) dispatch(setActiveMenu(hit.name))
-  }, [location.pathname, menu, dispatch])
 
   useEffect(() => {
     if (suppliersResult?.success && Array.isArray(suppliersResult.data)) {
@@ -220,18 +187,15 @@ const Suppliers = () => {
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
       {/* Hero */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-indigo-50/40 p-6 shadow-sm">
+      <div className="flex flex-col">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex gap-4">
-            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-sm">
-              <Building2 className="h-6 w-6" aria-hidden />
-            </div>
             <div>
-              <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Suppliers</h1>
-              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-600">
+              <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">Suppliers</h1>
+              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
                 Manage vendor contacts and see how much each supplier has delivered across your business.
               </p>
-              <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-400">
+              <p className="mt-2 text-xs text-muted-foreground">
                 {totals.supplierCount} supplier{totals.supplierCount === 1 ? "" : "s"} ·{" "}
                 {totals.supplyCount} supply record{totals.supplyCount === 1 ? "" : "s"}
                 {loadingData ? (

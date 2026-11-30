@@ -3,25 +3,16 @@ import Can from "@/components/Auth/Can"
 import EmployeeTable from "@/components/table/EmployeeTable"
 import HeaderCard from "@/components/HeaderCard"
 import { CAPABILITIES } from "@/lib/permissions"
-import { setActiveMenu } from "@/store/MenuSlice"
 import { Users } from "lucide-react"
-import { useEffect } from "react"
-import { useDispatch, useSelector } from "react-redux"
-import { useLoaderData, useLocation } from "react-router-dom"
+import { useSelector } from "react-redux"
+import { useLoaderData, } from "react-router-dom"
 import usePermissions from "@/hooks/usePermissions"
 
 const Employees = () => {
   const business = useSelector((state) => state.authentication.business)
   const { users } = useLoaderData()
-  const location = useLocation()
-  const dispatch = useDispatch()
-  const menu = useSelector((state) => state.menu.menu)
   const { isOwner } = usePermissions()
 
-  useEffect(() => {
-    const hit = menu.find((item) => item.route === location.pathname)
-    if (hit) dispatch(setActiveMenu(hit.name))
-  }, [location.pathname, menu, dispatch])
 
   const list = users?.success && Array.isArray(users.data) ? users.data : []
 

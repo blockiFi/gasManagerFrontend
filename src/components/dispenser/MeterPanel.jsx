@@ -31,7 +31,7 @@ export default function MeterPanel({ dispenser }) {
     >
       <div className="flex flex-col gap-3">
         <div className="text-right">
-          <p className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
             Closing sales
           </p>
           <p className={`mt-0.5 text-lg sm:text-xl ${hasSale ? GLOW : "font-mono text-slate-600"}`}>
@@ -39,7 +39,7 @@ export default function MeterPanel({ dispenser }) {
           </p>
         </div>
         <div className="border-t border-slate-800/80 pt-3 text-right">
-          <p className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
             Closing {label}
           </p>
           <p

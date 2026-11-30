@@ -2,26 +2,18 @@ import SettingsPanel from "@/components/settings/SettingsPanel"
 import usePermissions from "@/hooks/usePermissions"
 import useUnit from "@/hooks/useUnit"
 import { CAPABILITIES } from "@/lib/permissions"
-import { setActiveMenu } from "@/store/MenuSlice"
-import { Building2, Lock, Settings2, SlidersHorizontal } from "lucide-react"
-import { useEffect, useMemo } from "react"
-import { useDispatch, useSelector } from "react-redux"
-import { useLoaderData, useLocation } from "react-router-dom"
+import { Building2, Lock, Settings2, } from "lucide-react"
+import { useMemo } from "react"
+import { useSelector } from "react-redux"
+import { useLoaderData, } from "react-router-dom"
 
 const Settings = () => {
   const business = useSelector((state) => state.authentication.business)
   const { settings } = useLoaderData()
-  const location = useLocation()
-  const dispatch = useDispatch()
-  const menu = useSelector((state) => state.menu.menu)
   const { label } = useUnit()
   const { can } = usePermissions()
   const canUpdate = can(CAPABILITIES.SETTINGS_UPDATE)
 
-  useEffect(() => {
-    const hit = menu.find((item) => item.route === location.pathname)
-    if (hit) dispatch(setActiveMenu(hit.name))
-  }, [location.pathname, menu, dispatch])
 
   const list = useMemo(
     () => (settings?.success && Array.isArray(settings.data) ? settings.data : []),
@@ -30,15 +22,12 @@ const Settings = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-indigo-50/50 shadow-sm">
+      <div className="flex flex-col">
         <div className="flex flex-col gap-6 p-6 sm:p-7">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex gap-4">
-              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-sm">
-                <SlidersHorizontal className="h-6 w-6" aria-hidden />
-              </div>
               <div className="min-w-0">
-                <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Settings</h1>
+                <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">Settings</h1>
                 <p className="mt-1 max-w-xl text-sm leading-relaxed text-slate-600">
                   Configure business preferences, sales rules, and inventory defaults. Changes take
                   effect immediately after you save.

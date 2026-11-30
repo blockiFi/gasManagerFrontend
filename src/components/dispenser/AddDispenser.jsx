@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button"
+import { NativeSelect } from "@/components/ui/select"
 import { useForm } from "react-hook-form"
 import {
   Dialog,
@@ -116,9 +117,8 @@ const AddDispenser = ({ business_id, location_id }) => {
                 No tanks at this location. Add a tank first.
               </p>
             ) : (
-              <select
+              <NativeSelect
                 id="loc-disp-tank"
-                className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm"
                 {...register("tank_id", { required: true })}
               >
                 {tanks.map((tank) => (
@@ -126,7 +126,7 @@ const AddDispenser = ({ business_id, location_id }) => {
                     {tank.name} ({Number(tank.capacity).toFixed(0)} {label})
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             )}
             {errors.tank_id ? <p className="text-xs text-rose-600">Select a tank.</p> : null}
           </div>

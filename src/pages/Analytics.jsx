@@ -1,20 +1,10 @@
 import Analytic from "@/components/analytic"
-import { setActiveMenu } from "@/store/MenuSlice"
 import { MapPin } from "lucide-react"
-import { useEffect } from "react"
-import { useDispatch, useSelector } from "react-redux"
-import { useLoaderData, useLocation } from "react-router-dom"
+import { useLoaderData, } from "react-router-dom"
 
 const Analytics = () => {
   const { locations } = useLoaderData()
-  const dispatch = useDispatch()
-  const menu = useSelector((state) => state.menu.menu)
-  const location = useLocation()
 
-  useEffect(() => {
-    const hit = menu.find((item) => item.route === location.pathname)
-    if (hit) dispatch(setActiveMenu(hit.name))
-  }, [location.pathname, menu, dispatch])
   const list = locations?.data
 
   if (!list || list.length === 0) {

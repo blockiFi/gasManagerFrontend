@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button"
+import { NativeSelect } from "@/components/ui/select"
 import {
   Dialog,
   DialogContent,
@@ -24,9 +25,6 @@ const todayYmd = () => {
   const day = String(d.getDate()).padStart(2, "0")
   return `${d.getFullYear()}-${m}-${day}`
 }
-
-const selectClass =
-  "flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 shadow-sm focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
 
 const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null, onSuccess, triggerClassName }) => {
   const { label } = useUnit()
@@ -157,9 +155,8 @@ const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null
             <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)}>
               <div className="space-y-2">
                 <Label htmlFor="supply-location">Location</Label>
-                <select
+                <NativeSelect
                   id="supply-location"
-                  className={selectClass}
                   {...locationField}
                   onChange={(e) => {
                     locationField.onChange(e)
@@ -171,7 +168,7 @@ const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null
                       {loc.name}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
                 {errors.location_id?.type === "required" && (
                   <p className="text-xs text-red-600" role="alert">
                     Location is required
@@ -180,9 +177,8 @@ const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null
               </div>
               <div className="space-y-2">
                 <Label htmlFor="supply-tank">Tank</Label>
-                <select
+                <NativeSelect
                   id="supply-tank"
-                  className={selectClass}
                   disabled={tanksLoading || tanks.length === 0}
                   {...register("tank_id", { required: true })}
                 >
@@ -195,7 +191,7 @@ const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null
                       </option>
                     ))
                   )}
-                </select>
+                </NativeSelect>
                 {tanksLoading ? (
                   <p className="flex items-center gap-1.5 text-xs text-slate-500">
                     <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
@@ -214,13 +210,13 @@ const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null
               </div>
               <div className="space-y-2">
                 <Label htmlFor="supply-supplier">Supplier</Label>
-                <select id="supply-supplier" className={selectClass} {...register("supplier_id", { required: true })}>
+                <NativeSelect id="supply-supplier" {...register("supplier_id", { required: true })}>
                   {supList.map((s) => (
                     <option value={s.id} key={s.id}>
                       {s.name}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
                 {errors.supplier_id?.type === "required" && (
                   <p className="text-xs text-red-600" role="alert">
                     Supplier is required

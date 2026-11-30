@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button"
+import { NativeSelect } from "@/components/ui/select"
 import {
   Dialog,
   DialogContent,
@@ -18,9 +19,6 @@ import { useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { useSelector } from "react-redux"
 import { toast } from "react-toastify"
-
-const selectClass =
-  "flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 shadow-sm focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
 
 function toDateInputValue(raw) {
   if (!raw) return ""
@@ -136,9 +134,8 @@ const EditSupply = ({ supply, business_id, locations, suppliers, onSuccess }) =>
         <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)}>
           <div className="space-y-2">
             <Label htmlFor={`edit-supply-location-${supply?.id}`}>Location</Label>
-            <select
+            <NativeSelect
               id={`edit-supply-location-${supply?.id}`}
-              className={selectClass}
               {...locationField}
               onChange={(e) => {
                 locationField.onChange(e)
@@ -150,13 +147,12 @@ const EditSupply = ({ supply, business_id, locations, suppliers, onSuccess }) =>
                   {loc.name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <div className="space-y-2">
             <Label htmlFor={`edit-supply-tank-${supply?.id}`}>Tank</Label>
-            <select
+            <NativeSelect
               id={`edit-supply-tank-${supply?.id}`}
-              className={selectClass}
               disabled={tanksLoading || tanks.length === 0}
               {...register("tank_id", { required: true })}
             >
@@ -169,7 +165,7 @@ const EditSupply = ({ supply, business_id, locations, suppliers, onSuccess }) =>
                   </option>
                 ))
               )}
-            </select>
+            </NativeSelect>
             {errors.tank_id ? (
               <p className="text-xs text-red-600" role="alert">
                 Tank is required
@@ -178,9 +174,8 @@ const EditSupply = ({ supply, business_id, locations, suppliers, onSuccess }) =>
           </div>
           <div className="space-y-2">
             <Label htmlFor={`edit-supply-supplier-${supply?.id}`}>Supplier</Label>
-            <select
+            <NativeSelect
               id={`edit-supply-supplier-${supply?.id}`}
-              className={selectClass}
               {...register("supplier_id", { required: true })}
             >
               {supList.map((s) => (
@@ -188,7 +183,7 @@ const EditSupply = ({ supply, business_id, locations, suppliers, onSuccess }) =>
                   {s.name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <div className="space-y-2">
             <Label htmlFor={`edit-supply-qty-${supply?.id}`}>Quantity ({label})</Label>

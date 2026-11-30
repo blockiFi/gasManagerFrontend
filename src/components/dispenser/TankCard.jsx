@@ -42,7 +42,7 @@ export default function TankCard({ dispenser, tank }) {
             <h3 className="truncate text-sm font-semibold tracking-tight text-slate-900 sm:text-base">
               {tankLabel}
             </h3>
-            <p className="text-[11px] font-medium text-slate-500">Tank</p>
+            <p className="text-xs font-medium text-slate-500">Tank</p>
           </div>
         </div>
         <span className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${pillClass}`}>
@@ -59,15 +59,15 @@ export default function TankCard({ dispenser, tank }) {
 
       <div className="mt-4 grid grid-cols-3 gap-2 border-t border-slate-100 pt-4">
         <div className="text-center">
-          <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">Capacity</p>
+          <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Capacity</p>
           <p className="mt-1 text-sm font-semibold tabular-nums text-slate-900">{cap.toFixed(0)} {label}</p>
         </div>
         <div className="text-center">
-          <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">Current</p>
+          <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Current</p>
           <p className="mt-1 text-sm font-semibold tabular-nums text-slate-900">{level.toFixed(2)} {label}</p>
         </div>
         <div className="text-center">
-          <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">Remaining</p>
+          <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Remaining</p>
           <p className="mt-1 text-sm font-semibold tabular-nums text-slate-900">{remaining.toFixed(2)} {label}</p>
         </div>
       </div>

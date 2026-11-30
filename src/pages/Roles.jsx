@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react"
 import { useSelector } from "react-redux"
 import { useLoaderData, useLocation, useNavigate } from "react-router-dom"
-import { useDispatch } from "react-redux"
 import { toast } from "react-toastify"
 import { Button } from "@/components/ui/button"
 import {
@@ -11,11 +10,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { setActiveMenu } from "@/store/MenuSlice"
 import { createRole, deleteRole, updateRole } from "@/lib/request"
 import { permissionLabel } from "@/lib/permissions"
 import { RoleFormFields } from "@/components/roles/RolePermissionPicker"
-import { Loader2, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react"
+import { Loader2, Pencil, Plus, Trash2 } from "lucide-react"
 import { useEffect } from "react"
 
 export default function RolesPage() {
@@ -24,8 +22,6 @@ export default function RolesPage() {
   const token = useSelector((state) => state.authentication.token)
   const location = useLocation()
   const navigate = useNavigate()
-  const dispatch = useDispatch()
-  const menu = useSelector((state) => state.menu.menu)
 
   const [list, setList] = useState(roles?.success ? roles.data ?? [] : [])
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -36,10 +32,6 @@ export default function RolesPage() {
   const [saving, setSaving] = useState(false)
   const [deletingId, setDeletingId] = useState(null)
 
-  useEffect(() => {
-    const hit = menu.find((item) => item.route === location.pathname)
-    if (hit) dispatch(setActiveMenu(hit.name))
-  }, [location.pathname, menu, dispatch])
 
   useEffect(() => {
     if (roles?.success) setList(roles.data ?? [])
@@ -124,14 +116,11 @@ export default function RolesPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-slate-50/90 p-6 shadow-sm">
+      <div className="flex flex-col">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex gap-4">
-            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-sm">
-              <ShieldCheck className="h-6 w-6" aria-hidden />
-            </div>
             <div>
-              <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Roles & permissions</h1>
+              <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">Roles & permissions</h1>
               <p className="mt-1 max-w-xl text-sm text-slate-600">
                 Create custom roles and choose exactly what each role can view and do.
               </p>

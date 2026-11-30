@@ -1,9 +1,9 @@
 import {
     Dialog,
-    DialogClose,
+    
     DialogContent,
     DialogDescription,
-    DialogFooter,
+    
     DialogHeader,
     DialogTitle,
     DialogTrigger,
@@ -60,7 +60,6 @@ const UploadReciept = ({salesID , businessID , locationID}) => {
                 "Authorization" : `Bearer ${token}`
               },
             });
-            console.log('Files uploaded successfully:', response.data);
             if(response.status == 200){
                 setSuccess("Sales Reciept Added  Successfully!!!");
                 toast.success("Sales Reciept Added  Successfully!!!")

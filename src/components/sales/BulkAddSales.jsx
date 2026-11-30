@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeSelect } from "@/components/ui/select"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DatePickerField } from "@/components/ui/date-picker-field";
 import { Button } from "@/components/ui/button";
@@ -70,11 +71,6 @@ const newRow = () => ({
   status: "pending",
   error: null,
 });
-
-const selectClass = cn(
-  "flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm shadow-sm",
-  "ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"
-);
 
 const fileInputClass = cn(
   "flex h-10 w-full cursor-pointer rounded-md border border-dashed border-slate-300 bg-slate-50/80 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-indigo-700 hover:border-slate-400 hover:bg-slate-50"
@@ -573,8 +569,7 @@ export default function BulkAddSales({ dispensers = {} }) {
 
       <div className="space-y-2">
         <Label className="text-sm font-medium text-slate-700">Dispenser</Label>
-        <select
-          className={selectClass}
+        <NativeSelect
           value={selectedDispenserId}
           onChange={(e) => {
             rowsRef.current?.forEach(revokeRowPreviewUrls);
@@ -587,7 +582,7 @@ export default function BulkAddSales({ dispensers = {} }) {
               {d.name}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         <p className="text-xs leading-relaxed text-slate-500">
           {requiresOpeningReadings
             ? "Row 1 must include opening readings after a reset or for the first sale (0 is allowed)."

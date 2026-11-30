@@ -1,23 +1,22 @@
 import { Button } from "@/components/ui/button"
+import { NativeSelect } from "@/components/ui/select"
 import { useForm } from "react-hook-form";
 import  { useState } from "react";
 import {
   Dialog,
-  DialogClose,
+  
   DialogContent,
   DialogDescription,
-  DialogFooter,
+  
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
+  
 } from "@/components/ui/dialog"
 import { Loader2, RefreshCcw } from "lucide-react";
 import axios from "@/lib/axios";
 import { useSelector } from "react-redux";
 const ChangeManager = ({users =[] , business_id , location_id , isOpen, onOpenChange }) => {
     const token = useSelector((state) => state.authentication.token);
-    console.log("users")
-    console.log(users)
     const {
         register,
         handleSubmit,
@@ -33,11 +32,9 @@ const ChangeManager = ({users =[] , business_id , location_id , isOpen, onOpenCh
       const onSubmit = async (data) => {   
         data.business_id = business_id;
         data.location_id = location_id;
-        console.log(data)
             
                 setLoading(true)
                 axios.post("api/business/location/change_manager" , data ,{ headers: {"Authorization" : `Bearer ${token}`} } ).then((responce)=>{
-                    console.log(responce)
                     setLoading(false);
                     if(responce.status){
                         setSuccess("Manager Changed Successfully!!!");
@@ -48,7 +45,6 @@ const ChangeManager = ({users =[] , business_id , location_id , isOpen, onOpenCh
                         setLoading(false);
                     }
                 }).catch((error)=>{
-                    console.log(error)
                     setError("Error Occured While Changing Manager!!!");
                     setLoading(false);
 
@@ -78,12 +74,12 @@ const ChangeManager = ({users =[] , business_id , location_id , isOpen, onOpenCh
         <form className="flex flex-col" onSubmit={handleSubmit(onSubmit)}>
         <div className="flex flex-col   mt-5">
               <h2>Select Manager *</h2>
-              <select {...register("user_id" ,{ required: true })}  className="border py-2 rounded-lg pl-2">
+              <NativeSelect {...register("user_id" ,{ required: true })}>
                 {users?.map((user) => {
                 
                     return (<option value={user.user.id} key={user.user.id}>{user.user.name}</option>)
                 })}                
-            </select>
+            </NativeSelect>
 
               
               {errors.user_id?.type === "required" && (

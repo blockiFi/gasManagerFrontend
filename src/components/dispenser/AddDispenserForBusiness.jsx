@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button"
+import { NativeSelect } from "@/components/ui/select"
 import {
   Dialog,
   DialogContent,
@@ -170,9 +171,8 @@ const AddDispenserForBusiness = ({
 
             <div className="space-y-2">
               <Label htmlFor="add-disp-loc">Location</Label>
-              <select
+              <NativeSelect
                 id="add-disp-loc"
-                className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/20"
                 {...register("location_id", { required: true })}
               >
                 {locations.map((loc) => (
@@ -180,7 +180,7 @@ const AddDispenserForBusiness = ({
                     {loc.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
 
             <div className="space-y-2">
@@ -195,9 +195,8 @@ const AddDispenserForBusiness = ({
                   No tanks at this location yet. Add a tank first, then link a dispenser.
                 </p>
               ) : (
-                <select
+                <NativeSelect
                   id="add-disp-tank"
-                  className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/20"
                   {...register("tank_id", { required: true })}
                 >
                   {tanks.map((tank) => (
@@ -205,7 +204,7 @@ const AddDispenserForBusiness = ({
                       {tank.name} ({Number(tank.capacity).toFixed(0)} {label})
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               )}
               {errors.tank_id ? <p className="text-xs text-rose-600">Select a tank.</p> : null}
             </div>

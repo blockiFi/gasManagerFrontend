@@ -11,6 +11,16 @@ const toneClass = {
   info: "bg-info-soft text-info",
 }
 
+/** Earlier pages named tones by palette colour; map those names to semantic tones. */
+const ACCENT_TONE = {
+  indigo: "brand",
+  emerald: "success",
+  amber: "warning",
+  rose: "danger",
+  sky: "info",
+  slate: "neutral",
+}
+
 /**
  * The single stat card for the whole app.
  *
@@ -29,12 +39,14 @@ export default function StatCard({
   value,
   hint,
   icon: Icon,
-  tone = "neutral",
+  tone: toneProp,
+  accent,
   trend,
   compact = false,
   className,
   children,
 }) {
+  const tone = toneProp ?? ACCENT_TONE[accent] ?? "neutral"
   const TrendIcon = trend?.direction === "down" ? ArrowDownRight : ArrowUpRight
   const trendGood = trend ? trend.good ?? trend.direction === "up" : false
 
