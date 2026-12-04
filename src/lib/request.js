@@ -258,7 +258,9 @@ try {
     }
    } catch (error) {
     return { success : false,
-       error: error.response.data.errors || ["Error getting data"]}
+       error: error.response?.data?.errors || ["Error getting data"],
+       status: error.response?.status ?? null,
+       retryAfter: Number(error.response?.headers?.["retry-after"]) || null}
    
    }
 }
