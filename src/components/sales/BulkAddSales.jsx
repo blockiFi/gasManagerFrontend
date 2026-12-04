@@ -301,6 +301,25 @@ export default function BulkAddSales({ dispensers = {} }) {
         }
       }
 
+      // Meter readings only go up, so put the photos in ascending order of
+      // their readings and give them the dates in that order. Photos picked out
+      // of order then land on the right days. Unread photos go last.
+      const dates = built.map((r) => r.sales_date);
+      built = built
+        .map((r, i) => ({ r, i }))
+        .sort((a, b) => {
+          const fa = a.r.closingOcrFailed;
+          const fb = b.r.closingOcrFailed;
+          if (fa !== fb) return fa ? 1 : -1;
+          if (fa) return a.i - b.i;
+          return (
+            Number(a.r.closing_kg) - Number(b.r.closing_kg) ||
+            Number(a.r.closing_sales) - Number(b.r.closing_sales) ||
+            a.i - b.i
+          );
+        })
+        .map(({ r }, i) => ({ ...r, sales_date: dates[i] }));
+
       if (hasSaved) {
         setRows((prev) => [...prev, ...built]);
         toast.success(
