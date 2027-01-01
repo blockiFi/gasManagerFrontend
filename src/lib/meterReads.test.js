@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { analyseImage } from "./request"
-import { readMeterPhoto, resetReadBatch } from "./meterReads"
+import { READ_BATCH_SIZE, readMeterPhoto, resetReadBatch } from "./meterReads"
 
 vi.mock("./request", () => ({ analyseImage: vi.fn() }))
 
 const file = new Blob(["x"])
 const ok = { success: true, data: { data: [12.5, 900] } }
 
-/** Mimics Laravel's limiter: 10 per minute, counted from the first accepted photo. */
-function fakeServer({ uploadMs = 3000 } = {}) {
+/** Mimics Laravel's limiter: one batch per minute, counted from the first accepted photo. */
+function fakeServer({ uploadMs = 500 } = {}) {
   let resetAt = 0
   let hits = 0
   const stats = { accepted: [], rejected: 0 }
@@ -19,7 +19,7 @@ function fakeServer({ uploadMs = 3000 } = {}) {
       resetAt = now + 60_000
       hits = 0
     }
-    if (hits >= 10) {
+    if (hits >= READ_BATCH_SIZE) {
       stats.rejected++
       return { success: false, status: 429, retryAfter: null, error: ["Too Many Attempts."] }
     }
@@ -44,22 +44,22 @@ describe("readMeterPhoto", () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  it("reads 30 photos in three batches without the server rejecting any", async () => {
+  it("reads three batches without the server rejecting any", async () => {
     const stats = fakeServer()
     const onWait = vi.fn()
-    const all = readAll(30, { onWait })
+    const all = readAll(READ_BATCH_SIZE * 3, { onWait })
     await vi.runAllTimersAsync()
     const results = await all
     expect(results.every((r) => r.values?.[0] === 12.5)).toBe(true)
-    expect(stats.accepted).toHaveLength(30)
+    expect(stats.accepted).toHaveLength(READ_BATCH_SIZE * 3)
     expect(stats.rejected).toBe(0)
     expect(onWait.mock.calls.filter(([s]) => s === 0)).toHaveLength(2)
   })
 
-  it("does not wait for ten photos or fewer", async () => {
+  it("does not wait for a single batch", async () => {
     fakeServer()
     const onWait = vi.fn()
-    const all = readAll(10, { onWait })
+    const all = readAll(READ_BATCH_SIZE, { onWait })
     await vi.runAllTimersAsync()
     await all
     expect(onWait).not.toHaveBeenCalled()
@@ -67,7 +67,7 @@ describe("readMeterPhoto", () => {
 
   it("recovers when the limit was already used up elsewhere", async () => {
     const stats = fakeServer()
-    const before = readAll(10)
+    const before = readAll(READ_BATCH_SIZE)
     await vi.runAllTimersAsync()
     await before
     resetReadBatch() // as after a page reload
@@ -86,11 +86,11 @@ describe("readMeterPhoto", () => {
   it("stops sending when the person leaves during a wait", async () => {
     fakeServer()
     const controller = new AbortController()
-    const all = readAll(11, { signal: controller.signal })
+    const all = readAll(READ_BATCH_SIZE + 1, { signal: controller.signal })
     await vi.advanceTimersByTimeAsync(40_000)
     controller.abort()
     await vi.runAllTimersAsync()
-    expect((await all)[10].cancelled).toBe(true)
-    expect(analyseImage).toHaveBeenCalledTimes(10)
+    expect((await all)[READ_BATCH_SIZE].cancelled).toBe(true)
+    expect(analyseImage).toHaveBeenCalledTimes(READ_BATCH_SIZE)
   })
 })

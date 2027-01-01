@@ -2,6 +2,7 @@ import store from '../store/index';
 import axios from './axios';
 import { setToken, setUser ,setUserBusiness, setSubscription, setPermissions, setUnit, clearAuth } from '@/store/AuthenticationSlice';
 import { normalizeUnit } from '@/lib/unit';
+import { shareRead, getWriteVersion } from '@/lib/sharedReads';
 
 export const LoadSettingsData = async () => {
    await AuthenticateUser();
@@ -76,8 +77,10 @@ export const LoadDispensersData = async () => {
   const state = store.getState();
   const token = state.authentication.token;
   const businessId = state.authentication.business.id;
-  const dispensers = await getAllBusinessDispensers(token);
-  const locations = await getBusinessLocations(token, businessId);
+  const [dispensers, locations] = await Promise.all([
+    getAllBusinessDispensers(token),
+    getBusinessLocations(token, businessId),
+  ]);
   return { dispensers, locations };
 }
 export const LoadLocationData =async () =>{
@@ -157,8 +160,7 @@ export const AuthenticateUser = async () => {
 
     if (needsSession) {
         store.dispatch(clearAuth());
-        const user = await getUser(token);
-        const userBusiness =  await getUserBusiness(token);
+        const [user, userBusiness] = await Promise.all([getUser(token), getUserBusiness(token)]);
         if(user.success && userBusiness.success){
             store.dispatch(setToken(token));
             store.dispatch(setUser(user.data));
@@ -168,6 +170,7 @@ export const AuthenticateUser = async () => {
               loadPermissionsIntoStore(token, userBusiness.data?.id),
               loadUnitIntoStore(token, userBusiness.data?.id),
             ]);
+            sessionRefresh = { key: `${token}:${userBusiness.data?.id}`, at: Date.now(), writeVersion: getWriteVersion(), promise: null };
             return true;
         }
         store.dispatch(clearAuth());
@@ -176,33 +179,44 @@ export const AuthenticateUser = async () => {
     }
 
     if (state.authentication.business?.id) {
-        await refreshSessionContext(token, state.authentication.business.id);
+        // Not awaited: the page loads with the session already in the store
+        // while subscription, permissions and unit refresh in the background.
+        refreshSessionContext(token, state.authentication.business.id);
     }
 
     return true;
 }
 
 /**
- * Subscription, permissions and unit are re-read on every navigation so role
- * changes apply without signing out. A single navigation runs several loaders
- * that each ask for this, so calls made within a few seconds share one refresh
- * instead of repeating the same three requests.
+ * Subscription, permissions and unit are re-read so role and plan changes
+ * apply without signing out. They are refreshed in the background at most
+ * once a minute, and on the next navigation after any save, instead of
+ * holding up every page change with three requests. The server still checks
+ * permissions and subscription on every request.
  */
-const SESSION_REFRESH_WINDOW_MS = 3000
-let sessionRefresh = { key: "", at: 0, promise: null }
+const SESSION_REFRESH_INTERVAL_MS = 60000
+let sessionRefresh = { key: "", at: 0, writeVersion: 0, promise: null }
 
 function refreshSessionContext(token, businessId) {
   const key = `${token}:${businessId}`
   const now = Date.now()
-  if (sessionRefresh.promise && sessionRefresh.key === key && now - sessionRefresh.at < SESSION_REFRESH_WINDOW_MS) {
-    return sessionRefresh.promise
+  const fresh =
+    sessionRefresh.key === key &&
+    now - sessionRefresh.at < SESSION_REFRESH_INTERVAL_MS &&
+    sessionRefresh.writeVersion === getWriteVersion()
+  if (fresh || (sessionRefresh.promise && sessionRefresh.key === key)) {
+    return sessionRefresh.promise ?? Promise.resolve()
   }
   const promise = Promise.all([
     loadSubscriptionIntoStore(token, businessId),
     loadPermissionsIntoStore(token, businessId),
     loadUnitIntoStore(token, businessId),
   ])
-  sessionRefresh = { key, at: now, promise }
+    .catch(() => null)
+    .finally(() => {
+      if (sessionRefresh.promise === promise) sessionRefresh.promise = null
+    })
+  sessionRefresh = { key, at: now, writeVersion: getWriteVersion(), promise }
   return promise
 }
 export   const getUser = async(token) => {
@@ -223,10 +237,31 @@ export   const getUser = async(token) => {
     
     }
  }
- export const addSalesRecord = async (token , data) => {
+/**
+ * Build the add_sales body. With meter photos it is multipart so the backend can
+ * store them and link them to the new sale; otherwise plain JSON as before.
+ */
+const toSaleBody = (data, photos = {}) => {
+  if (!photos?.closing && !photos?.opening) return data
+  const fd = new FormData()
+  Object.entries(data).forEach(([k, v]) => {
+    if (v === undefined || v === null) return
+    fd.append(k, typeof v === "boolean" ? (v ? "1" : "0") : String(v))
+  })
+  if (photos.closing) fd.append("closing_photo", photos.closing)
+  if (photos.opening) fd.append("opening_photo", photos.opening)
+  return fd
+}
+
+ /** photos: optional { closing: File, opening: File } meter photos to keep with the sale. */
+ export const addSalesRecord = async (token , data, photos) => {
 // 
 try {
-   const response = await  axios.post("api/business/location/add_sales" , data ,{ headers: {"Authorization" : `Bearer ${token}`} })
+   const body = toSaleBody(data, photos)
+   const headers = { "Authorization" : `Bearer ${token}` }
+   // The shared axios instance defaults to JSON, which would turn the photo Files into {}.
+   if (body instanceof FormData) headers["Content-Type"] = "multipart/form-data"
+   const response = await  axios.post("api/business/location/add_sales" , body ,{ headers })
    if(response.status === 200){
       return {
        success : true,
@@ -586,7 +621,10 @@ export   const getBusinessUsers = async(token ,businessId ) => {
    
    }
 }
-export   const getBusinessLocations = async(token ,businessId  , param = '') => {
+export const getBusinessLocations = (token, businessId, param = '') =>
+  shareRead(`locations:${token}:${businessId}:${param}`, () => fetchBusinessLocations(token, businessId, param))
+
+const fetchBusinessLocations = async(token ,businessId  , param = '') => {
     try {
      const response = await  axios.post(`/api/get_business/locations/${param}` , {
          "business_id" : businessId
@@ -792,7 +830,10 @@ export const getSalesByGroup = async (token , business_id , location_id ,groupPa
            error: "Something happened "}
       }
 }
-export const getBusinessSupplies = async (token , business_id) => {
+export const getBusinessSupplies = (token, business_id) =>
+  shareRead(`supplies:${token}:${business_id}`, () => fetchBusinessSupplies(token, business_id))
+
+const fetchBusinessSupplies = async (token , business_id) => {
    try {
        const response = await  axios.post("api/business/supply/get_business_supplies" , 
        {

@@ -16,10 +16,11 @@ import { useSelector } from "react-redux"
 import { useLocation, useNavigate } from "react-router-dom"
 import { toast } from "react-toastify"
 import useUnit from "@/hooks/useUnit"
-import { dispenserRequiresOpeningReadings } from "@/lib/dispenserLevel"
+import { dispenserRequiresOpeningReadings, getLastClosingReadings } from "@/lib/dispenserLevel"
+import DaySoldSummary from "./DaySoldSummary"
 import PriceOverrideDialog, { isPriceThresholdError } from "./PriceOverrideDialog"
 
-/** Most photos accepted in one pick. They are read in batches of ten, a minute apart. */
+/** Most photos accepted in one pick. Reading pauses when the per-minute limit is reached. */
 const MAX_IMAGES = 20
 
 const rowKey = () =>
@@ -51,6 +52,7 @@ const newRow = (file, dispenserId = "") => ({
   opening_kg: 0,
   opening_sales: 0,
   openingPreviewUrl: null,
+  openingFile: null,
   // queued | reading | read | unreadable | saving | saved | failed
   status: "queued",
   error: null,
@@ -145,7 +147,7 @@ const AiAddSales = ({ dispensers = {} }) => {
     )
   }, [])
 
-  /** Read one meter photo, keeping to ten a minute. */
+  /** Read one meter photo, keeping to the per-minute limit. */
   const readImage = useCallback(
     (file) =>
       readMeterPhoto(token, file, {
@@ -211,7 +213,7 @@ const AiAddSales = ({ dispensers = {} }) => {
     const previewUrl = URL.createObjectURL(file)
     const row = rowsRef.current.find((r) => r.key === key)
     if (row?.openingPreviewUrl) URL.revokeObjectURL(row.openingPreviewUrl)
-    updateRow(key, { openingPreviewUrl: previewUrl })
+    updateRow(key, { openingPreviewUrl: previewUrl, openingFile: file })
     setReading({ done: 0, total: 1, waitingSeconds: 0 })
     const { values, cancelled } = await readImage(file)
     if (cancelled) return
@@ -319,12 +321,16 @@ const AiAddSales = ({ dispensers = {} }) => {
       if (r.status === "saved") continue
       updateRow(r.key, { status: "saving", error: null })
       const payload = buildPayload(r)
-      let res = await addSalesRecord(token, payload)
+      const photos = {
+        closing: r.file ?? null,
+        opening: needsOpening(r.dispenser_id) ? r.openingFile ?? null : null,
+      }
+      let res = await addSalesRecord(token, payload, photos)
 
       if (!res.success && isPriceThresholdError(res)) {
         const confirmed = await waitForPriceOverride(res.error || [])
         if (confirmed) {
-          res = await addSalesRecord(token, { ...payload, override_price: true })
+          res = await addSalesRecord(token, { ...payload, override_price: true }, photos)
         }
       }
 
@@ -498,6 +504,22 @@ const AiAddSales = ({ dispensers = {} }) => {
                         />
                       </div>
                     </div>
+
+                    {(() => {
+                      const d = dispenserById.get(String(r.dispenser_id))
+                      if (!d || r.status === "reading") return null
+                      const last = opening ? null : getLastClosingReadings(d)
+                      return (
+                        <DaySoldSummary
+                          closingKg={r.closing_kg}
+                          closingSales={r.closing_sales}
+                          previousKg={opening ? r.opening_kg : last.closingKg}
+                          previousSales={opening ? r.opening_sales : last.closingSales}
+                          unitLabel={label}
+                          previousLabel={opening ? "the opening reading" : "the last recorded sale"}
+                        />
+                      )
+                    })()}
 
                     {opening && r.status !== "saved" ? (
                       <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/50 p-3">

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { useSelector } from "react-redux"
-import { useLocation } from "react-router-dom"
+import { useLocation, useNavigation } from "react-router-dom"
 
 import usePermissions from "@/hooks/usePermissions"
 import { getTankInventoryFromDispenser, getDispenserFillPercent } from "@/lib/dispenserLevel"
@@ -75,10 +75,23 @@ export function ShellDataProvider({ children }) {
     })
   }, [token, businessId, canSeeSupplies])
 
-  // Refresh when the page changes so the attention list follows saves made on the page.
+  // Refresh after each navigation finishes, including the same-page reloads
+  // that follow a save, so the attention list follows saves made on the page.
+  // The page's loader has usually just fetched the same lists; those requests
+  // are shared (see sharedReads.js), so this rarely costs an extra request.
+  const navigationState = useNavigation().state
+  const [settledCount, setSettledCount] = useState(0)
+  const lastNavigationState = useRef(navigationState)
+  useEffect(() => {
+    if (lastNavigationState.current !== "idle" && navigationState === "idle") {
+      setSettledCount((n) => n + 1)
+    }
+    lastNavigationState.current = navigationState
+  }, [navigationState])
+
   useEffect(() => {
     load()
-  }, [load, pathname])
+  }, [load, pathname, settledCount])
 
   const value = useMemo(() => {
     const locations = state.locations.filter((loc) =>

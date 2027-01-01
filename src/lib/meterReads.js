@@ -1,7 +1,7 @@
 import { analyseImage } from "./request"
 
-/** Photos sent per batch. Matches the server's "analyze-image" limit of 10 per minute. */
-export const READ_BATCH_SIZE = 10
+/** Photos sent per batch. Matches the server's "analyze-image" limit of 30 per minute. */
+export const READ_BATCH_SIZE = 30
 /** The server's minute plus a little slack. */
 export const READ_WINDOW_MS = 62_000
 const MAX_TRIES = 4
@@ -40,7 +40,7 @@ async function takePlace(options) {
 }
 
 /**
- * Reads the two figures from one meter photo. Sends at most ten photos a minute
+ * Reads the two figures from one meter photo. Sends at most READ_BATCH_SIZE photos a minute
  * and retries a photo the server turned away for going over its limit.
  *
  * @param {string} token

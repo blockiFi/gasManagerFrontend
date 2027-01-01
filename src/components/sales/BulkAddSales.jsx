@@ -25,7 +25,8 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { addSalesRecord } from "@/lib/request";
 import { READ_BATCH_SIZE, readMeterPhoto } from "@/lib/meterReads";
-import { dispenserRequiresOpeningReadings } from "@/lib/dispenserLevel";
+import { dispenserRequiresOpeningReadings, getLastClosingReadings } from "@/lib/dispenserLevel";
+import DaySoldSummary from "./DaySoldSummary";
 import PriceOverrideDialog, { isPriceThresholdError } from "./PriceOverrideDialog";
 import useUnit from "@/hooks/useUnit";
 
@@ -70,6 +71,8 @@ const newRow = () => ({
   opening_preview_url: null,
   /** Original file for re-running closing OCR after bulk failure */
   closingSourceFile: null,
+  /** Opening meter photo, sent with the sale so it is kept */
+  openingSourceFile: null,
   closingOcrFailed: false,
   status: "pending",
   error: null,
@@ -246,6 +249,23 @@ export default function BulkAddSales({ dispensers = {} }) {
       sales_date: new Date(baseMs + idx * MS_PER_DAY),
     }));
   }, []);
+
+  /** Changing the start date re-dates every unsaved row: row 1 gets the start date, each next row one day later. */
+  const handleStartDateChange = (d) => {
+    setBulkFirstDate(d);
+    const baseMs = dayStartMs(d);
+    setRows((prev) =>
+      prev.map((r, idx) => {
+        if (r.status === "saved") return r;
+        const next = { ...r, sales_date: new Date(baseMs + idx * MS_PER_DAY) };
+        if (next.status === "failed") {
+          next.status = "pending";
+          next.error = null;
+        }
+        return next;
+      })
+    );
+  };
 
   const moveRow = (key, dir) => {
     setRows((prev) => {
@@ -430,7 +450,7 @@ export default function BulkAddSales({ dispensers = {} }) {
   const runOpeningOcr = async (key, file) => {
     if (!file) return;
     const previewUrl = URL.createObjectURL(file);
-    updateRow(key, { opening_preview_url: previewUrl });
+    updateRow(key, { opening_preview_url: previewUrl, openingSourceFile: file });
     setOcrRowKey(key);
     setOcrKind("opening");
     const res = await readOne(file);
@@ -501,15 +521,24 @@ export default function BulkAddSales({ dispensers = {} }) {
         }
       }
     }
+    const sameDayRows = [];
     for (let i = 1; i < snapshot.length; i++) {
       const a = dayStartMs(snapshot[i - 1].sales_date);
       const b = dayStartMs(snapshot[i].sales_date);
-      if (b <= a) {
+      if (b < a) {
         toast.error(
-          `Rows must use strictly increasing dates (row ${i} vs row ${i + 1}).`
+          `Row ${i + 1} is dated before row ${i}. Dates can repeat but can't go backwards.`
         );
         return false;
       }
+      if (b === a) sameDayRows.push(i + 1);
+    }
+    if (sameDayRows.length) {
+      toast.warn(
+        `Row${sameDayRows.length === 1 ? "" : "s"} ${sameDayRows.join(", ")} ${
+          sameDayRows.length === 1 ? "has" : "have"
+        } the same date as the row above. Saving anyway.`
+      );
     }
     return true;
   };
@@ -548,7 +577,11 @@ export default function BulkAddSales({ dispensers = {} }) {
       setRows([...snapshot]);
 
       const payload = buildPayload(snapshot[i], i);
-      let res = await addSalesRecord(token, payload);
+      const photos = {
+        closing: snapshot[i].closingSourceFile ?? null,
+        opening: i === 0 && requiresOpeningReadings ? snapshot[i].openingSourceFile ?? null : null,
+      };
+      let res = await addSalesRecord(token, payload, photos);
 
       if (!res.success && isPriceThresholdError(res)) {
         setRunning(false);
@@ -565,7 +598,7 @@ export default function BulkAddSales({ dispensers = {} }) {
         setRunning(true);
         snapshot[i] = { ...snapshot[i], status: "saving", error: null };
         setRows([...snapshot]);
-        res = await addSalesRecord(token, { ...payload, override_price: true });
+        res = await addSalesRecord(token, { ...payload, override_price: true }, photos);
       }
 
       if (!res.success) {
@@ -640,10 +673,10 @@ export default function BulkAddSales({ dispensers = {} }) {
           sale (one day apart).
         </p>
         <div className="space-y-1.5">
-          <Label className="text-xs font-medium text-slate-600">Start date for first image (replace mode)</Label>
+          <Label className="text-xs font-medium text-slate-600">Start date (row 1, later rows follow day by day)</Label>
           <DatePickerField
             value={bulkFirstDate}
-            onChange={(d) => d && setBulkFirstDate(d)}
+            onChange={(d) => d && handleStartDateChange(d)}
             disabled={running || bulkMultiLoading || rows.some((r) => r.status === "saved")}
             placeholder="Start date"
             compact
@@ -764,6 +797,12 @@ export default function BulkAddSales({ dispensers = {} }) {
                   placeholder="Select date"
                   compact
                 />
+                {index > 0 &&
+                dayStartMs(row.sales_date) === dayStartMs(rows[index - 1].sales_date) ? (
+                  <p className="text-xs font-medium text-amber-800">
+                    Same date as row {index}. That&apos;s allowed, but check it&apos;s what you meant.
+                  </p>
+                ) : null}
               </div>
 
               {index === 0 && requiresOpeningReadings && (
@@ -893,6 +932,36 @@ export default function BulkAddSales({ dispensers = {} }) {
                   </div>
                 </div>
               </div>
+
+              {(() => {
+                let prevKg = null;
+                let prevSales = null;
+                let prevLabel = "";
+                if (index > 0) {
+                  prevKg = rows[index - 1].closing_kg;
+                  prevSales = rows[index - 1].closing_sales;
+                  prevLabel = `row ${index}`;
+                } else if (requiresOpeningReadings) {
+                  prevKg = row.opening_kg;
+                  prevSales = row.opening_sales;
+                  prevLabel = "the opening reading";
+                } else if (activeDispenser) {
+                  const last = getLastClosingReadings(activeDispenser);
+                  prevKg = last.closingKg;
+                  prevSales = last.closingSales;
+                  prevLabel = "the last recorded sale";
+                }
+                return (
+                  <DaySoldSummary
+                    closingKg={row.closing_kg}
+                    closingSales={row.closing_sales}
+                    previousKg={prevKg}
+                    previousSales={prevSales}
+                    unitLabel={label}
+                    previousLabel={prevLabel}
+                  />
+                );
+              })()}
             </div>
           );
         })}
