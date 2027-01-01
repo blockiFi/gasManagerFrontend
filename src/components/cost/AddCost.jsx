@@ -89,7 +89,7 @@ const AddCost = ({ location, onSuccess, triggerClassName }) => {
           Add cost
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-md">
+      <DialogContent variant="panel">
         <DialogHeader>
           <DialogTitle>Add operational cost</DialogTitle>
           <DialogDescription>
@@ -173,7 +173,7 @@ const AddCost = ({ location, onSuccess, triggerClassName }) => {
               <DatePickerField value={date} onChange={setDate} placeholder="Select paid date" />
             </div>
 
-            <DialogFooter className="gap-2 sm:gap-0">
+            <DialogFooter className="mt-auto gap-2">
               <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
                 Cancel
               </Button>

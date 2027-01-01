@@ -1,9 +1,9 @@
 import {
     Dialog,
-    DialogClose,
+    
     DialogContent,
-    DialogDescription,
-    DialogFooter,
+    
+    
     DialogHeader,
     DialogTitle,
     DialogTrigger,
@@ -18,11 +18,6 @@ const ViewReciept = ({businessID , locationID , salesID}) => {
     const [receipts , SetReceipts] = useState([])
     const [error ,setError] = useState();
     const token = useSelector((state) => state.authentication.token);
-    const zoomProps = {
-       zoomWidth: 500, // Width of the zoomed image
-        imgAlt: 'Zoomed Image',
-        className: 'image-zoom'
-    };
 
 
      useEffect(()=> {
@@ -32,12 +27,10 @@ const ViewReciept = ({businessID , locationID , salesID}) => {
         'location_id' : locationID,
         'sales_id' : salesID
     }
-    console.log(body)
 
       axios.post('api/business/sales/get_reciept' , 
          body
         ,{ headers: {"Authorization" : `Bearer ${token}`} }).then((response)=> {
-            console.log(response)
             if(response.status === 200){
                 SetReceipts(response.data.data);
              }else{

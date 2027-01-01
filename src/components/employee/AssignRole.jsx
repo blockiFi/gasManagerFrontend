@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { NativeSelect } from "@/components/ui/native-select"
 import { useSelector } from "react-redux"
 import { useNavigate, useLocation } from "react-router-dom"
 import { toast } from "react-toastify"
@@ -66,7 +67,7 @@ export default function AssignRole({ user, businessId }) {
     if (res.success) {
       toast.success(res.message ?? "Role assigned.")
       setOpen(false)
-      navigate(location.pathname, { replace: true })
+      navigate(location.pathname + location.search, { replace: true })
     } else {
       toast.error(res.error)
     }
@@ -80,7 +81,7 @@ export default function AssignRole({ user, businessId }) {
           Assign role
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent variant="panel">
         <DialogHeader>
           <DialogTitle>Assign role</DialogTitle>
           <DialogDescription>
@@ -95,9 +96,8 @@ export default function AssignRole({ user, businessId }) {
           <div className="space-y-4">
             <div className="grid gap-2">
               <Label htmlFor="assign-role">Role</Label>
-              <select
+              <NativeSelect
                 id="assign-role"
-                className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm"
                 value={roleId}
                 onChange={(e) => setRoleId(e.target.value)}
               >
@@ -107,13 +107,12 @@ export default function AssignRole({ user, businessId }) {
                     {r.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="assign-location">Location scope (optional)</Label>
-              <select
+              <NativeSelect
                 id="assign-location"
-                className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm"
                 value={locationId}
                 onChange={(e) => setLocationId(e.target.value)}
               >
@@ -123,11 +122,11 @@ export default function AssignRole({ user, businessId }) {
                     {loc.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
           </div>
         )}
-        <DialogFooter>
+        <DialogFooter className="mt-auto gap-2">
           <Button type="button" variant="outline" onClick={() => setOpen(false)}>
             Cancel
           </Button>

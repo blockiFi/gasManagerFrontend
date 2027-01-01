@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
+import { NativeSelect } from "@/components/ui/native-select"
 import { ChevronDownIcon } from "@radix-ui/react-icons"
 import {
   flexRender,
@@ -25,41 +26,43 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { cn, formatCurrency } from "@/lib/utils"
+import { formatCurrency } from "@/lib/utils"
 import { format } from "date-fns"
 import { Label } from "@/components/ui/label"
 import { ListFilter, MapPin, Package, Search } from "lucide-react"
 import AddSupply from "../supply/AddSupply"
+import EditSupply from "../supply/EditSupply"
 import TransferSupply from "../supply/TransferSupply"
 import ConfirmSupply from "../supplier/ConfirmSupply"
 import CloseSupply from "../supplier/CloseSupply"
 import SupplyDetailsModal from "@/components/supply/SupplyDetailsModal"
 import Can from "@/components/Auth/Can"
 import { CAPABILITIES } from "@/lib/permissions"
+import useUnit from "@/hooks/useUnit"
 
 const isUnlimitedSupply = (row) => row.unlimited === true || row.unlimited === 1 || row.unlimited === "1"
 const isOpenSupply = (row) => !(row.sold === true || row.sold === 1 || row.sold === "1")
 export const isDelivered = (row) => row.supplied === 1 || row.supplied === true
 export { isUnlimitedSupply, isOpenSupply }
 
-const COLUMN_LABELS = {
+const getColumnLabels = (unitLabel) => ({
   rowNum: "#",
   id: "ID",
   locationName: "Location",
-  dispenserName: "Dispenser",
-  quantity: "Qty (kg)",
+  dispenserName: "Tank",
+  quantity: `Qty (${unitLabel})`,
   amount: "Amount",
   supplierName: "Supplier",
   note: "Note",
   supplied: "Status",
   available_quantity: "Available",
-  excess_kg: "Surplus (kg)",
+  excess_kg: `Surplus (${unitLabel})`,
   purchased_at: "Purchased",
   delivered_at: "Delivered",
   actions: "Actions",
-}
+})
 
-const createColumns = (onSupplyUpdated, showLocationColumn) => [
+const createColumns = (onSupplyUpdated, showLocationColumn, unitLabel, tableContext) => [
   {
     id: "rowNum",
     header: "#",
@@ -92,22 +95,22 @@ const createColumns = (onSupplyUpdated, showLocationColumn) => [
     : []),
   {
     id: "dispenserName",
-    accessorFn: (row) => row.dispenser?.name ?? "",
-    header: "Dispenser",
+    accessorFn: (row) => row.tank?.name ?? row.dispenser?.name ?? "",
+    header: "Tank",
     cell: ({ row }) => (
       <div className="flex items-center gap-2.5">
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
           <Package className="h-3.5 w-3.5" aria-hidden />
         </span>
         <span className="max-w-[120px] truncate font-medium text-slate-900">
-          {row.original.dispenser?.name ?? "—"}
+          {row.original.tank?.name ?? row.original.dispenser?.name ?? "—"}
         </span>
       </div>
     ),
   },
   {
     accessorKey: "quantity",
-    header: "Qty (kg)",
+    header: `Qty (${unitLabel})`,
     cell: ({ row }) => {
       const s = row.original
       if (isUnlimitedSupply(s) && isOpenSupply(s)) {
@@ -197,7 +200,7 @@ const createColumns = (onSupplyUpdated, showLocationColumn) => [
   },
   {
     accessorKey: "excess_kg",
-    header: "Surplus (kg)",
+    header: `Surplus (${unitLabel})`,
     cell: ({ row }) => (
       <span className="tabular-nums text-sm text-slate-700">{row.getValue("excess_kg")}</span>
     ),
@@ -235,7 +238,16 @@ const createColumns = (onSupplyUpdated, showLocationColumn) => [
       const unlimited = isUnlimitedSupply(s)
       if (!supplied) {
         return (
-          <div onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+            <Can capability={CAPABILITIES.SUPPLY_ADD}>
+              <EditSupply
+                supply={s}
+                business_id={tableContext.business_id}
+                locations={tableContext.locations}
+                suppliers={tableContext.suppliers}
+                onSuccess={onSupplyUpdated}
+              />
+            </Can>
             <Can capability={CAPABILITIES.SUPPLY_MANAGE}>
               <ConfirmSupply supply={s} onSuccess={onSupplyUpdated} />
             </Can>
@@ -257,11 +269,6 @@ const createColumns = (onSupplyUpdated, showLocationColumn) => [
   },
 ]
 
-const selectClass = cn(
-  "h-10 min-w-[200px] rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 shadow-sm",
-  "focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-)
-
 function matchesLocationFilter(row, locationId) {
   if (!locationId) return true
   const lid = String(locationId)
@@ -279,6 +286,7 @@ const SupplyTable = ({
   embedded = false,
   onSupplyUpdated,
 }) => {
+  const { label } = useUnit()
   const [locationFilterId, setLocationFilterId] = useState("")
   const locationsData = locations?.data
   const locationOptions = useMemo(() => {
@@ -309,9 +317,15 @@ const SupplyTable = ({
   const [selectedSupply, setSelectedSupply] = useState(null)
 
   const columns = useMemo(
-    () => createColumns(onSupplyUpdated, !embedded),
-    [onSupplyUpdated, embedded]
+    () =>
+      createColumns(onSupplyUpdated, !embedded, label, {
+        business_id,
+        locations,
+        suppliers,
+      }),
+    [onSupplyUpdated, embedded, label, business_id, locations, suppliers],
   )
+  const columnLabels = useMemo(() => getColumnLabels(label), [label])
 
   const table = useReactTable({
     data: reversedArray,
@@ -329,7 +343,7 @@ const SupplyTable = ({
       const original = row.original
       const q = String(filterValue).toLowerCase()
       const loc = (original.location?.name ?? "").toLowerCase()
-      const disp = (original.dispenser?.name ?? "").toLowerCase()
+      const disp = (original.tank?.name ?? original.dispenser?.name ?? "").toLowerCase()
       const sup = (original.supplier?.name ?? "").toLowerCase()
       return loc.includes(q) || disp.includes(q) || sup.includes(q)
     },
@@ -354,6 +368,9 @@ const SupplyTable = ({
         onOpenChange={setDetailsOpen}
         supply={selectedSupply}
         businessId={business_id}
+        locations={locations}
+        suppliers={suppliers}
+        onSupplyUpdated={onSupplyUpdated}
       />
 
       <div
@@ -368,7 +385,7 @@ const SupplyTable = ({
           />
           <Input
             id="supply-search"
-            placeholder="Search dispenser or supplier…"
+            placeholder="Search tank or supplier…"
             value={globalFilter}
             onChange={(e) => setGlobalFilter(e.target.value)}
             className="h-10 border-slate-200 bg-white pl-9 text-sm shadow-sm placeholder:text-slate-400"
@@ -382,9 +399,8 @@ const SupplyTable = ({
                 Location
               </Label>
               <MapPin className="hidden h-4 w-4 shrink-0 text-slate-400 sm:block" aria-hidden />
-              <select
+              <NativeSelect
                 id="supply-location-filter"
-                className={selectClass}
                 value={locationFilterId}
                 onChange={(e) => setLocationFilterId(e.target.value)}
                 aria-label="Filter supplies by location"
@@ -395,7 +411,7 @@ const SupplyTable = ({
                     {loc.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
           ) : null}
 
@@ -417,7 +433,7 @@ const SupplyTable = ({
                     checked={column.getIsVisible()}
                     onCheckedChange={(value) => column.toggleVisibility(!!value)}
                   >
-                    {COLUMN_LABELS[column.id] ?? column.id}
+                    {columnLabels[column.id] ?? column.id}
                   </DropdownMenuCheckboxItem>
                 ))}
             </DropdownMenuContent>

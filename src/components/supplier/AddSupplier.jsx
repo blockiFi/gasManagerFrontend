@@ -63,7 +63,7 @@ const AddSupplier = ({ business_id, onSuccess, triggerClassName }) => {
           Add supplier
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+      <DialogContent variant="panel">
         <DialogHeader>
           <DialogTitle>Add supplier</DialogTitle>
           <DialogDescription>
@@ -179,7 +179,7 @@ const AddSupplier = ({ business_id, onSuccess, triggerClassName }) => {
                   </p>
                 )}
               </div>
-              <DialogFooter className="gap-2 sm:gap-0">
+              <DialogFooter className="mt-auto gap-2">
                 <Button type="submit" className="bg-indigo-600 hover:bg-indigo-700" disabled={loading}>
                   {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Save supplier

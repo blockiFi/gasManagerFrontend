@@ -18,7 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { getDispenserFillPercent } from "@/lib/dispenserLevel"
+import { getDispenserFillPercent, getLastClosingReadings, mergeTankIntoDispenser } from "@/lib/dispenserLevel"
 import { ChevronDownIcon } from "@radix-ui/react-icons"
 import {
   flexRender,
@@ -31,6 +31,7 @@ import {
 import { ListFilter, Search } from "lucide-react"
 import { useMemo, useState } from "react"
 import { Link } from "react-router-dom"
+import useUnit from "@/hooks/useUnit"
 
 function locationNameFor(dispenser, locationById) {
   const fromRel = dispenser.location?.name ?? dispenser.Location?.name
@@ -39,7 +40,7 @@ function locationNameFor(dispenser, locationById) {
   return locationById[id]?.name ?? "—"
 }
 
-const createColumns = (locationById, businessId) => [
+const createColumns = (locationById, businessId, unitLabel) => [
   {
     id: "select",
     header: "#",
@@ -80,22 +81,31 @@ const createColumns = (locationById, businessId) => [
   {
     id: "capacity",
     accessorFn: (row) => Number(row.capacity) || 0,
-    header: "Capacity (kg)",
+    header: `Capacity (${unitLabel})`,
     cell: ({ row }) => (
       <span className="tabular-nums text-slate-700">{row.getValue("capacity")}</span>
     ),
   },
   {
     id: "level",
-    accessorFn: (row) => Number(row.current_level) || 0,
-    header: "Level (kg)",
-    cell: ({ row }) => (
-      <span className="tabular-nums text-slate-700">{row.getValue("level")}</span>
-    ),
+    accessorFn: (row) => {
+      const view = mergeTankIntoDispenser(row)
+      return Number(view.current_level) || 0
+    },
+    header: `Level (${unitLabel})`,
+    cell: ({ row }) => {
+      const view = mergeTankIntoDispenser(row.original)
+      return (
+        <span className="tabular-nums text-slate-700">{Number(view.current_level) || 0}</span>
+      )
+    },
   },
   {
     id: "fill",
-    accessorFn: (row) => getDispenserFillPercent(row.capacity, row.current_level),
+    accessorFn: (row) => {
+      const view = mergeTankIntoDispenser(row)
+      return getDispenserFillPercent(view.capacity, view.current_level)
+    },
     header: "Fill",
     cell: ({ row }) => {
       const pct = row.getValue("fill")
@@ -109,6 +119,34 @@ const createColumns = (locationById, businessId) => [
           </div>
           <span className="w-8 text-right text-xs tabular-nums text-slate-600">{pct}%</span>
         </div>
+      )
+    },
+  },
+  {
+    id: "last_closing_sales",
+    accessorFn: (row) => getLastClosingReadings(row).closingSales,
+    header: "Closing sales",
+    cell: ({ row }) => {
+      const v = row.getValue("last_closing_sales")
+      if (v == null || !Number.isFinite(v)) return <span className="text-slate-400">—</span>
+      return (
+        <span className="tabular-nums text-slate-700">
+          {v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </span>
+      )
+    },
+  },
+  {
+    id: "last_closing_kg",
+    accessorFn: (row) => getLastClosingReadings(row).closingKg,
+    header: `Closing ${unitLabel}`,
+    cell: ({ row }) => {
+      const v = row.getValue("last_closing_kg")
+      if (v == null || !Number.isFinite(v)) return <span className="text-slate-400">—</span>
+      return (
+        <span className="font-medium tabular-nums text-slate-800">
+          {v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </span>
       )
     },
   },
@@ -146,19 +184,22 @@ const createColumns = (locationById, businessId) => [
   },
 ]
 
-const COLUMN_LABELS = {
+const getColumnLabels = (unitLabel) => ({
   select: "#",
   name: "Name",
   location: "Location",
-  capacity: "Capacity (kg)",
-  level: "Level (kg)",
+  capacity: `Capacity (${unitLabel})`,
+  level: `Level (${unitLabel})`,
   fill: "Fill",
+  last_closing_sales: "Closing sales",
+  last_closing_kg: `Closing ${unitLabel}`,
   active: "Status",
   actions: "Actions",
-}
+})
 
 // eslint-disable-next-line react/prop-types
 const DispenserTable = ({ data = [], locations: locationsResult = {}, businessId }) => {
+  const { label } = useUnit()
   const [sorting, setSorting] = useState([{ id: "name", desc: false }])
   const [columnFilters, setColumnFilters] = useState([])
   const [columnVisibility, setColumnVisibility] = useState({})
@@ -175,7 +216,11 @@ const DispenserTable = ({ data = [], locations: locationsResult = {}, businessId
     return m
   }, [locationsResult])
 
-  const columns = useMemo(() => createColumns(locationById, businessId), [locationById, businessId])
+  const columns = useMemo(
+    () => createColumns(locationById, businessId, label),
+    [locationById, businessId, label],
+  )
+  const columnLabels = useMemo(() => getColumnLabels(label), [label])
 
   const table = useReactTable({
     data,
@@ -247,7 +292,7 @@ const DispenserTable = ({ data = [], locations: locationsResult = {}, businessId
                       checked={c.getIsVisible()}
                       onCheckedChange={(v) => c.toggleVisibility(!!v)}
                     >
-                      {COLUMN_LABELS[c.id] ?? c.id}
+                      {columnLabels[c.id] ?? c.id}
                     </DropdownMenuCheckboxItem>
                   ))}
               </DropdownMenuContent>

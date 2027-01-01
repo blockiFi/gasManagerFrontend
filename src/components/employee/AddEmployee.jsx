@@ -39,31 +39,27 @@ const AddEmployee = ({business_id}) => {
       const onSubmit = async (data) => {
         
         data.business_id = business_id;
-        console.log(data)
         
-            console.log(data)
             setLoading(true)
            try {
             axios.post("api/business/users/add_employee" , data ,{ headers: {"Authorization" : `Bearer ${token}`} } ).then((responce)=>{
                
-                console.log(responce)
                 setLoading(false)
                 setError("");
                 if(responce.status){
                     setSuccess("Employee Added Successfully!!!");
-                    navigate(location.pathname, { replace: true });
+                    navigate(location.pathname + location.search, { replace: true });
                 }else{
                     setLoading(false);
                     setError("Error Occured While Adding Employee  !!!");
                 }
-            }).catch((err)=>{
-                console.log(err)
+            }).catch(()=>{
                 setLoading(false);
                 setError("Error Occured While Adding Employee !!!");
 
             })
-           } catch (err) {
-            console.log(err)
+           } catch {
+             setLoading(false);
            }
         
 
@@ -77,7 +73,7 @@ const AddEmployee = ({business_id}) => {
               Add user
             </Button>
           </DialogTrigger>
-          <DialogContent className="rounded-2xl sm:max-w-[425px]">
+          <DialogContent variant="panel">
             <DialogHeader>
             <DialogTitle className="text-xl font-semibold tracking-tight">Add user</DialogTitle>
               {error ? (
@@ -121,7 +117,7 @@ const AddEmployee = ({business_id}) => {
               )}
               </div>
             </div>
-            <DialogFooter className="gap-2 sm:gap-0">
+            <DialogFooter className="mt-auto gap-2">
               <Button type="submit" disabled={loading} className="bg-indigo-600 hover:bg-indigo-700">
                 {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
                 {loading ? "Adding…" : "Add user"}

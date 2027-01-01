@@ -61,7 +61,7 @@ export default function EditSaleDate({ sale }) {
       if (response.status === 200) {
         toast.success("Sale date updated successfully");
         setOpen(false);
-        navigate(location.pathname, { replace: true });
+        navigate(location.pathname + location.search, { replace: true });
         return;
       }
 

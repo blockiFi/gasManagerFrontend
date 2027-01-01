@@ -10,7 +10,6 @@ const BarChartView = ({data}) => {
     setActiveIndex(index);
   };
   const safeData = Array.isArray(data) ? data : [];
-  const activeItem = safeData.length > 0 ? safeData[activeIndex] : null;
   const formatResponse = (dateV , amount) => {
     var date = new Date(dateV);
           
@@ -32,7 +31,7 @@ const BarChartView = ({data}) => {
                   if (active && payload && payload.length) {
                     const { sales_date, total_amount } = payload[0].payload;
                     return (
-                      <div style={{ background: '#fff', border: '1px solid #ccc', padding: 10, borderRadius: 4 }}>
+                      <div style={{ background: 'hsl(var(--surface))', border: '1px solid #ccc', padding: 10, borderRadius: 4 }}>
                         {formatResponse(sales_date, total_amount)}
                       </div>
                     );
@@ -57,7 +56,7 @@ const BarChartView = ({data}) => {
                 {safeData.map((entry, index) => (
                   <Cell
                     cursor="pointer"
-                    fill={index === activeIndex ? '#82ca9d' : '#8884d8'}
+                    fill={index === activeIndex ? 'hsl(var(--chart-2))' : 'hsl(var(--chart-1))'}
                     key={`cell-${index}`}
                   />
                 ))}

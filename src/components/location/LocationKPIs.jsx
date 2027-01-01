@@ -10,22 +10,10 @@ import {
   TrendingUp,
   Wallet,
 } from "lucide-react"
+import MetricCard from "@/components/location/MetricCard"
+import { computeLocationMetrics, monthLabel } from "@/lib/locationMetrics"
 import { formatCurrency } from "@/lib/utils"
-
-const StatCard = ({ label, value, hint, icon: Icon, iconBg, iconColor }) => (
-  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-    <div className="flex items-center justify-between gap-2">
-      <span className="text-sm font-medium text-slate-500">{label}</span>
-      <span
-        className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${iconBg} ${iconColor}`}
-      >
-        <Icon className="h-4 w-4" aria-hidden />
-      </span>
-    </div>
-    <p className="mt-3 text-2xl font-semibold tabular-nums tracking-tight text-slate-900">{value}</p>
-    {hint ? <p className="mt-1 text-xs text-slate-400">{hint}</p> : null}
-  </div>
-)
+import useUnit from "@/hooks/useUnit"
 
 const SectionShell = ({
   title,
@@ -39,9 +27,7 @@ const SectionShell = ({
   const headerInner = (
     <>
       <h3 className="text-base font-semibold tracking-tight text-slate-900">{title}</h3>
-      {description ? (
-        <div className="mt-1 text-sm text-slate-500">{description}</div>
-      ) : null}
+      {description ? <div className="mt-1 text-sm text-slate-500">{description}</div> : null}
     </>
   )
 
@@ -76,79 +62,39 @@ const SectionShell = ({
   )
 }
 
-const monthLabel = (ref = new Date()) =>
-  new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(ref)
-
-const num = (v) => {
-  const n = Number(v)
-  return Number.isFinite(n) ? n : 0
-}
-
 /**
- * Location KPIs: current month vs all-time from get_sales_data breakdown.
- *
- * @param {{ success?: boolean, data?: object }} locationOverview
+ * Analytics detail sections (month + lifetime + inventory).
+ * @param {{ salesRows?: Array<object>, dispensers?: object, locationOverview?: object, showInventory?: boolean }} props
  */
-const LocationKPIs = ({ salesRows = [], dispensers, locationOverview }) => {
-  const row = locationOverview?.success ? locationOverview?.data : null
-  const cm = row?.currentMonthSalesData ?? null
-  const ts = row?.totalSalesData ?? null
-  const hasMonth = Boolean(row != null && cm != null)
-  const hasLifetimeTotals = Boolean(hasMonth && ts != null)
-
-  const totalSalesMonth = num(cm?.totalSales)
-  const totalKgMonth = num(cm?.totalKg)
-  const totalSalesLifetime = num(ts?.totalSales)
-  const totalKgLifetime = num(ts?.totalKg)
-  const profitMonth = num(cm?.profit)
-  const profitLifetimeSales = num(ts?.profit)
-  const profitFromExcess = num(row?.totalExcessProfit)
-  const excessKg = num(row?.totalExcessKg)
-
-  const totalSalesAll = salesRows.reduce((sum, rowSale) => sum + (parseFloat(rowSale.amount) || 0), 0)
-  const totalKgAll = salesRows.reduce((sum, rowSale) => sum + (parseFloat(rowSale.kg_quantity) || 0), 0)
-
-  const data =
-    dispensers?.success && Array.isArray(dispensers.data) ? dispensers.data : []
-  const activePumps = data.filter((d) => d.active === 1).length
-
-  let capacitySum = 0
-  let levelSum = 0
-  for (const d of data) {
-    if (d.active !== 1) continue
-    const cap = Number(d.capacity) || 0
-    const lvl = Number(d.current_level) || 0
-    if (cap > 0) {
-      capacitySum += cap
-      levelSum += lvl
-    }
-  }
-  const avgTankPct =
-    capacitySum > 0 ? Math.min(100, Math.max(0, Number(((levelSum / capacitySum) * 100).toFixed(1)))) : 0
-
-  const displaySales = hasMonth ? totalSalesMonth : totalSalesAll
-  const displayKg = hasMonth ? totalKgMonth : totalKgAll
+const LocationKPIs = ({
+  salesRows = [],
+  dispensers,
+  locationOverview,
+  showInventory = true,
+}) => {
+  const { label } = useUnit()
+  const m = computeLocationMetrics({ salesRows, dispensers, locationOverview })
 
   return (
     <div className="flex flex-col gap-8">
       <div>
         <div className="mb-4">
           <h2 className="text-lg font-semibold tracking-tight text-slate-900">
-            {hasMonth ? "Sales analytics" : "Sales overview"}
+            {m.hasMonth ? "Sales analytics" : "Sales overview"}
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            {hasMonth
+            {m.hasMonth
               ? "Current month and all-time totals for this location."
               : "Overview unavailable — showing totals from loaded sales records."}
           </p>
         </div>
 
         <div className="flex flex-col gap-6">
-          {hasMonth ? (
+          {m.hasMonth ? (
             <>
               <SectionShell
                 collapsible
-                defaultOpen={false}
+                defaultOpen
                 title="Current month"
                 description={
                   <>
@@ -160,25 +106,25 @@ const LocationKPIs = ({ salesRows = [], dispensers, locationOverview }) => {
                   </>
                 }
               >
-                <StatCard
+                <MetricCard
                   label="Total sales"
-                  value={`₦${formatCurrency(totalSalesMonth)}`}
+                  value={`₦${formatCurrency(m.monthSales)}`}
                   hint="This calendar month"
                   icon={TrendingUp}
                   iconBg="bg-emerald-50"
                   iconColor="text-emerald-600"
                 />
-                <StatCard
-                  label="Total kg sold"
-                  value={formatCurrency(totalKgMonth)}
+                <MetricCard
+                  label={`Total ${label} sold`}
+                  value={formatCurrency(m.monthKg)}
                   hint="This calendar month"
                   icon={Scale}
                   iconBg="bg-sky-50"
                   iconColor="text-sky-600"
                 />
-                <StatCard
+                <MetricCard
                   label="Profit (sales)"
-                  value={`₦${formatCurrency(profitMonth)}`}
+                  value={`₦${formatCurrency(m.monthProfit)}`}
                   hint="After supply cost on volume sold this month"
                   icon={Wallet}
                   iconBg="bg-violet-50"
@@ -186,49 +132,49 @@ const LocationKPIs = ({ salesRows = [], dispensers, locationOverview }) => {
                 />
               </SectionShell>
 
-              {hasLifetimeTotals ? (
+              {m.hasLifetimeTotals ? (
                 <SectionShell
                   collapsible
                   defaultOpen={false}
                   title="All time (totals)"
                   description="Every recorded sale at this location and supply excess metrics."
                 >
-                  <StatCard
+                  <MetricCard
                     label="Total sales"
-                    value={`₦${formatCurrency(totalSalesLifetime)}`}
+                    value={`₦${formatCurrency(m.lifetimeSales)}`}
                     hint="All recorded sales"
                     icon={BarChart3}
                     iconBg="bg-emerald-100"
                     iconColor="text-emerald-800"
                   />
-                  <StatCard
-                    label="Total kg sold"
-                    value={formatCurrency(totalKgLifetime)}
+                  <MetricCard
+                    label={`Total ${label} sold`}
+                    value={formatCurrency(m.lifetimeKg)}
                     hint="All recorded sales"
                     icon={Scale}
                     iconBg="bg-sky-100"
                     iconColor="text-sky-800"
                   />
-                  <StatCard
+                  <MetricCard
                     label="Profit (sales)"
-                    value={`₦${formatCurrency(profitLifetimeSales)}`}
+                    value={`₦${formatCurrency(m.lifetimeProfit)}`}
                     hint="After supply cost on all sold volume"
                     icon={Wallet}
                     iconBg="bg-violet-100"
                     iconColor="text-violet-800"
                   />
-                  <StatCard
-                    label="Excess kg"
-                    value={formatCurrency(excessKg)}
+                  <MetricCard
+                    label={`Excess ${label}`}
+                    value={formatCurrency(m.excessKg)}
                     hint="From closed supplies"
                     icon={Package}
                     iconBg="bg-amber-50"
                     iconColor="text-amber-700"
                   />
-                  <StatCard
+                  <MetricCard
                     label="Profit from excess"
-                    value={`₦${formatCurrency(profitFromExcess)}`}
-                    hint="Excess kg valued at supply rates"
+                    value={`₦${formatCurrency(m.profitFromExcess)}`}
+                    hint={`Excess ${label} valued at supply rates`}
                     icon={PiggyBank}
                     iconBg="bg-teal-50"
                     iconColor="text-teal-700"
@@ -237,18 +183,21 @@ const LocationKPIs = ({ salesRows = [], dispensers, locationOverview }) => {
               ) : null}
             </>
           ) : (
-            <SectionShell title="From loaded records" description="Breakdown API unavailable — sums below are from sales shown on this page.">
-              <StatCard
+            <SectionShell
+              title="From loaded records"
+              description="Breakdown API unavailable — sums below are from sales shown on this page."
+            >
+              <MetricCard
                 label="Total sales"
-                value={`₦${formatCurrency(displaySales)}`}
+                value={`₦${formatCurrency(m.displaySales)}`}
                 hint="Loaded sales rows"
                 icon={TrendingUp}
                 iconBg="bg-emerald-50"
                 iconColor="text-emerald-600"
               />
-              <StatCard
-                label="Total kg sold"
-                value={formatCurrency(displayKg)}
+              <MetricCard
+                label={`Total ${label} sold`}
+                value={formatCurrency(m.displayKg)}
                 hint="Loaded sales rows"
                 icon={Scale}
                 iconBg="bg-sky-50"
@@ -259,43 +208,47 @@ const LocationKPIs = ({ salesRows = [], dispensers, locationOverview }) => {
         </div>
       </div>
 
-      <div>
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold tracking-tight text-slate-900">Dispensers</h2>
-          <p className="mt-1 text-sm text-slate-500">Active pumps and tank levels at this location</p>
-        </div>
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <StatCard
-            label="Active pumps"
-            value={activePumps}
-            hint="Dispensers marked active"
-            icon={Fuel}
-            iconBg="bg-indigo-50"
-            iconColor="text-indigo-600"
-          />
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-medium text-slate-500">Avg. tank level</span>
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600">
-                <Gauge className="h-4 w-4" aria-hidden />
-              </span>
+      {showInventory ? (
+        <div>
+          <div className="mb-4">
+            <h2 className="text-lg font-semibold tracking-tight text-slate-900">Inventory</h2>
+            <p className="mt-1 text-sm text-slate-500">Active pumps and tank levels at this location</p>
+          </div>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <MetricCard
+              label="Active pumps"
+              value={m.activePumps}
+              hint="Dispensers marked active"
+              icon={Fuel}
+              iconBg="bg-indigo-50"
+              iconColor="text-indigo-600"
+            />
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-medium text-slate-500">Avg. tank level</span>
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600">
+                  <Gauge className="h-4 w-4" aria-hidden />
+                </span>
+              </div>
+              <p className="mt-3 text-2xl font-semibold tabular-nums tracking-tight text-slate-900">
+                {m.avgTankPct}%
+                <span className="ml-1 text-base font-medium text-slate-500">
+                  ({formatCurrency(m.levelKg)} {label})
+                </span>
+              </p>
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="h-full rounded-full bg-indigo-600 transition-[width]"
+                  style={{ width: `${m.avgTankPct}%` }}
+                />
+              </div>
+              <p className="mt-2 text-xs text-slate-400">
+                {m.tankCount} tank{m.tankCount === 1 ? "" : "s"} · deduped per tank
+              </p>
             </div>
-            <p className="mt-3 text-2xl font-semibold tabular-nums tracking-tight text-slate-900">
-              {avgTankPct}%
-              <span className="ml-1 text-base font-medium text-slate-500">
-                ({formatCurrency(levelSum)} kg)
-              </span>
-            </p>
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
-              <div
-                className="h-full rounded-full bg-indigo-600 transition-[width]"
-                style={{ width: `${avgTankPct}%` }}
-              />
-            </div>
-            <p className="mt-2 text-xs text-slate-400">Active dispensers vs total capacity</p>
           </div>
         </div>
-      </div>
+      ) : null}
     </div>
   )
 }

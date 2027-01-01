@@ -1,4 +1,6 @@
 import PriceChart from "@/components/charts/PriceChart"
+import StatCard from "@/components/patterns/StatCard"
+import OpenLocationLink from "@/components/location/OpenLocationLink"
 import LocationPrice from "@/components/price/LocationPrice"
 import SetPrice from "@/components/price/SetPrice"
 import Can from "@/components/Auth/Can"
@@ -7,7 +9,6 @@ import { Button } from "@/components/ui/button"
 import axios from "@/lib/axios"
 import { CAPABILITIES } from "@/lib/permissions"
 import { formatCurrency } from "@/lib/utils"
-import { setActiveMenu } from "@/store/MenuSlice"
 import {
   ArrowDownUp,
   Building2,
@@ -18,42 +19,13 @@ import {
   TrendingUp,
 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { useDispatch, useSelector } from "react-redux"
-import { useLoaderData, useLocation } from "react-router-dom"
-
-const StatCard = ({ label, value, hint, icon: Icon, accent = "indigo" }) => {
-  const accents = {
-    indigo: { bg: "bg-indigo-50", text: "text-indigo-600", ring: "ring-indigo-100" },
-    emerald: { bg: "bg-emerald-50", text: "text-emerald-600", ring: "ring-emerald-100" },
-    slate: { bg: "bg-slate-100", text: "text-slate-600", ring: "ring-slate-200" },
-  }
-  const tone = accents[accent] ?? accents.indigo
-
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-slate-500">{label}</p>
-          <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-slate-900">{value}</p>
-          {hint ? <p className="mt-1 text-xs text-slate-400">{hint}</p> : null}
-        </div>
-        <span
-          className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ring-1 ${tone.bg} ${tone.text} ${tone.ring}`}
-        >
-          <Icon className="h-5 w-5" aria-hidden />
-        </span>
-      </div>
-    </div>
-  )
-}
+import { useSelector } from "react-redux"
+import { useLoaderData, } from "react-router-dom"
 
 const Prices = () => {
-  const location = useLocation()
   const token = useSelector((state) => state.authentication.token)
   const business = useSelector((state) => state.authentication.business)
   const { locationData } = useLoaderData()
-  const dispatch = useDispatch()
-  const menu = useSelector((state) => state.menu.menu)
 
   const [locations, setLocations] = useState([])
   const [selectedLocation, setSelectedLocation] = useState(null)
@@ -63,10 +35,6 @@ const Prices = () => {
   const [loadingLocations, setLoadingLocations] = useState(false)
   const [loadError, setLoadError] = useState(null)
 
-  useEffect(() => {
-    const hit = menu.find((item) => item.route === location.pathname)
-    if (hit) dispatch(setActiveMenu(hit.name))
-  }, [location.pathname, menu, dispatch])
 
   useEffect(() => {
     if (!locationData?.success || !Array.isArray(locationData.data)) {
@@ -174,18 +142,15 @@ const Prices = () => {
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
       {/* Hero */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-indigo-50/40 p-6 shadow-sm">
+      <div className="flex flex-col">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex gap-4">
-            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-sm">
-              <DollarSign className="h-6 w-6" aria-hidden />
-            </div>
             <div>
-              <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Prices</h1>
-              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-600">
+              <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">Prices</h1>
+              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
                 Set the active selling price per location and review how it has changed over time.
               </p>
-              <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-400">
+              <p className="mt-2 text-xs text-muted-foreground">
                 {totals.siteCount} location{totals.siteCount === 1 ? "" : "s"}
                 {loadingLocations ? (
                   <span className="ml-2 inline-flex items-center gap-1 normal-case text-slate-500">
@@ -282,9 +247,12 @@ const Prices = () => {
                         </span>
                       </p>
                     </div>
-                    <Can capability={CAPABILITIES.PRICE_SET}>
-                      <SetPrice location={selectedLocation} onSuccess={handlePriceUpdated} />
-                    </Can>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <OpenLocationLink locationId={selectedLocation.id} />
+                      <Can capability={CAPABILITIES.PRICE_SET}>
+                        <SetPrice location={selectedLocation} onSuccess={handlePriceUpdated} />
+                      </Can>
+                    </div>
                   </div>
 
                   <div className="mt-5 flex flex-wrap items-center gap-2">

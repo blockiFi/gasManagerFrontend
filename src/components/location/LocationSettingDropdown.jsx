@@ -1,5 +1,4 @@
  
-import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuItem,
@@ -17,7 +16,6 @@ import Can from "@/components/Auth/Can"
 import { CAPABILITIES } from "@/lib/permissions"
 
 const LocationSettingDropdown =({users , business_id , location_id}) => {
-    const [isOpen, setIsOpen] = useState(false);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
 
     const handleItemClick = () => {
@@ -25,10 +23,6 @@ const LocationSettingDropdown =({users , business_id , location_id}) => {
         setIsDialogOpen(true);  // Open the dialog after dropdown closes
       }, 100);  // Adding a slight delay to ensure dropdown closes first
     };
-   
-      const toggleDropdown = () => {
-        setIsOpen(!isOpen); // Toggle dropdown visibility
-      };
   return (
     <Can capability={CAPABILITIES.LOCATION_CHANGE_MANAGER}>
     <>

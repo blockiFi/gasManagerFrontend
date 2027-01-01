@@ -1,5 +1,7 @@
 import { StrictMode, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
+import '@fontsource-variable/geist'
+import '@fontsource-variable/geist-mono'
 import './index.css'
 import 'react-day-picker/dist/style.css'
 import { ToastContainer } from 'react-toastify';
@@ -7,10 +9,12 @@ import 'react-toastify/dist/ReactToastify.css';
 import { createBrowserRouter, redirect, RouterProvider } from "react-router-dom"
 import { Provider } from 'react-redux';
 import store from './store/index.js';
-import { AuthenticateUser, LoadAnalyticsData, LoadCostData, LoadDispensersData, LoadLocationData, LoadPriceData, LoadRolesData, LoadSalesData, LoadSettingsData, LoadSupplierData, LoadSupplyData, LoadUsersData, subscriptionHasAccess } from './lib/request.js';
+import { AuthenticateUser, LoadAnalyticsData, LoadCostData, LoadDispensersData, LoadLocationData, LoadPriceData, LoadRolesData, LoadSalesData, LoadSettingsData, LoadSupplierData, LoadSupplyData, LoadUsersData, getLocationDispensers, subscriptionHasAccess } from './lib/request.js';
 import { CAPABILITIES } from './lib/permissions.js';
-import { requireRouteCapability, requireLocationDetailCapability } from './lib/routeGuards.js';
+import { requireRouteCapability, requireLocationDetailCapability, requireLocationCapability } from './lib/routeGuards.js';
 import AppShell from '@/components/layout/AppShell.jsx'
+import RouteError from '@/components/shell/RouteError.jsx'
+import { TooltipProvider } from '@/components/ui/tooltip.jsx'
 
 const LandingPage = lazy(() => import('./pages/Landing.jsx'))
 const HomePage = lazy(() => import('./pages/Home.jsx'))
@@ -27,11 +31,29 @@ const AnalyticsPage = lazy(() => import('./pages/Analytics.jsx'))
 const DispensersPage = lazy(() => import('./pages/Dispensers.jsx'))
 const SubscribePage = lazy(() => import('./pages/Subscribe.jsx'))
 const RolesPage = lazy(() => import('./pages/Roles.jsx'))
+const ImpersonatePage = lazy(() => import('./pages/Impersonate.jsx'))
+const RecordSalePage = lazy(() => import('./pages/RecordSale.jsx'))
+const DevUiPage = lazy(() => import('./pages/DevUi.jsx'))
+
+/** First paint while the session and the first page's data load. */
+function AppSplash() {
+  return (
+    <div className="grid min-h-screen place-items-center bg-background" role="status" aria-label="Loading Pump Master">
+      <div className="flex flex-col items-center gap-4">
+        <img src="/pump-master-logo.png" alt="" className="h-12 w-12 rounded-lg" />
+        <div className="h-1 w-32 overflow-hidden rounded-full bg-surface-muted">
+          <div className="h-full w-[38%] animate-nav-progress rounded-full bg-brand" />
+        </div>
+      </div>
+    </div>
+  )
+}
 
 const router = createBrowserRouter([
   {
     path: "/",
     element: <AppShell />,
+    errorElement: <RouteError fullScreen />,
     children: [
       {
         index: true,
@@ -41,6 +63,12 @@ const router = createBrowserRouter([
         path: "login",
         element: <HomePage />,
       },
+      {
+        path: "impersonate",
+        element: <ImpersonatePage />,
+      },
+      // Design system reference. Development builds only.
+      ...(import.meta.env.DEV ? [{ path: "dev/ui", element: <DevUiPage /> }] : []),
       {
         path: "dashboard",
         element : <DashboardPage />,
@@ -61,6 +89,11 @@ const router = createBrowserRouter([
           return authenticated;
         },
         children : [
+         {
+          // Pathless wrapper: a page that fails to load shows an in-shell error
+          // and the navigation stays usable.
+          errorElement: <RouteError />,
+          children: [
           {
             path: "",
             loader : async () => {
@@ -169,6 +202,24 @@ const router = createBrowserRouter([
            element : <LocationPage />
           },
           {
+            // Full-page sale entry. Frontend-only address; same guards as the location page
+            // plus the sales.add capability for this location.
+            path: "location/:id/sales/new",
+            loader: async ({ params }) => {
+              await AuthenticateUser()
+              const state = store.getState().authentication
+              const lockedIds = (state.subscription?.locked_location_ids ?? []).map(String)
+              if (lockedIds.includes(String(params.id))) {
+                return redirect("/dashboard/subscribe")
+              }
+              const denied = await requireLocationCapability(CAPABILITIES.SALES_ADD, params.id)
+              if (denied) return denied
+              const dispensers = await getLocationDispensers(state.token, state.business.id, params.id)
+              return { dispensers, locationId: params.id }
+            },
+            element: <RecordSalePage />,
+          },
+          {
             path: "subscribe",
             loader: async () => {
               const denied = await requireRouteCapability(CAPABILITIES.VIEW_BILLING);
@@ -187,6 +238,8 @@ const router = createBrowserRouter([
             },
             element : <AnalyticsPage />
           }
+          ]
+         }
         ]
 
 
@@ -199,11 +252,13 @@ const router = createBrowserRouter([
 createRoot(document.getElementById('root')).render(
   <StrictMode>
       <Provider store={store}>
-      <RouterProvider router={router} />
+      <TooltipProvider delayDuration={300}>
+        <RouterProvider router={router} fallbackElement={<AppSplash />} />
+      </TooltipProvider>
       <ToastContainer
         position="top-right"
-        autoClose={10000}
-        hideProgressBar={false}
+        autoClose={4000}
+        hideProgressBar
         newestOnTop={false}
         closeOnClick
         rtl={false}

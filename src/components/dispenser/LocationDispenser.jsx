@@ -54,7 +54,7 @@ const LocationDispenser = ({ site, isSelected, onSelect }) => {
           ) : null}
         </div>
         {lowCount > 0 ? (
-          <p className="mt-1.5 text-[11px] font-medium text-rose-600">
+          <p className="mt-1.5 text-xs font-medium text-rose-600">
             {lowCount} tank{lowCount === 1 ? "" : "s"} below 30%
           </p>
         ) : null}

@@ -1,6 +1,8 @@
 import store from '../store/index';
 import axios from './axios';
-import { setToken, setUser ,setUserBusiness, setSubscription, setPermissions } from '@/store/AuthenticationSlice';
+import { setToken, setUser ,setUserBusiness, setSubscription, setPermissions, setUnit, clearAuth } from '@/store/AuthenticationSlice';
+import { normalizeUnit } from '@/lib/unit';
+import { shareRead, getWriteVersion } from '@/lib/sharedReads';
 
 export const LoadSettingsData = async () => {
    await AuthenticateUser();
@@ -75,8 +77,10 @@ export const LoadDispensersData = async () => {
   const state = store.getState();
   const token = state.authentication.token;
   const businessId = state.authentication.business.id;
-  const dispensers = await getAllBusinessDispensers(token);
-  const locations = await getBusinessLocations(token, businessId);
+  const [dispensers, locations] = await Promise.all([
+    getAllBusinessDispensers(token),
+    getBusinessLocations(token, businessId),
+  ]);
   return { dispensers, locations };
 }
 export const LoadLocationData =async () =>{
@@ -98,15 +102,16 @@ export const LoadSalesData = async (id) => {
     const state = store.getState();
     const token = state.authentication.token || getToken()
     const businessId = state.authentication.business.id
-    const [[sales, dispensers], salesData, locationOverview] = await Promise.all([
+    const [[sales, dispensers, tanks], salesData, locationOverview] = await Promise.all([
       Promise.all([
         getLocationSales(token, businessId, id),
         getLocationDispensers(token, businessId, id),
+        getLocationTanks(token, businessId, id),
       ]),
       getSalesByGroup(token, businessId, id, "weekly"),
       getLocationSalesBreakdown(token, businessId, id),
     ])
-    return { sales, dispensers, salesData, locationOverview }
+    return { sales, dispensers, tanks, salesData, locationOverview }
 }
 export const subscriptionHasAccess = (subscription) => subscription?.has_access === true
 
@@ -130,6 +135,19 @@ export const loadPermissionsIntoStore = async (token, businessId) => {
   return null
 }
 
+export const loadUnitIntoStore = async (token, businessId) => {
+  if (!businessId) return 'kg'
+  const res = await getBusinessSettings(token, businessId)
+  if (res.success && Array.isArray(res.data)) {
+    const row = res.data.find((s) => s.name === 'unit_of_measure')
+    const value = normalizeUnit(row?.value?.value ?? row?.default ?? 'kg')
+    store.dispatch(setUnit(value))
+    return value
+  }
+  store.dispatch(setUnit('kg'))
+  return 'kg'
+}
+
 export const AuthenticateUser = async () => {
     
     const state = store.getState();
@@ -138,9 +156,11 @@ export const AuthenticateUser = async () => {
         return false;
     }
 
-    if(!state.authentication.authenticated){
-        const user = await getUser(token);
-        const userBusiness =  await getUserBusiness(token);
+    const needsSession = !state.authentication.authenticated || state.authentication.token !== token;
+
+    if (needsSession) {
+        store.dispatch(clearAuth());
+        const [user, userBusiness] = await Promise.all([getUser(token), getUserBusiness(token)]);
         if(user.success && userBusiness.success){
             store.dispatch(setToken(token));
             store.dispatch(setUser(user.data));
@@ -148,20 +168,56 @@ export const AuthenticateUser = async () => {
             await Promise.all([
               loadSubscriptionIntoStore(token, userBusiness.data?.id),
               loadPermissionsIntoStore(token, userBusiness.data?.id),
+              loadUnitIntoStore(token, userBusiness.data?.id),
             ]);
+            sessionRefresh = { key: `${token}:${userBusiness.data?.id}`, at: Date.now(), writeVersion: getWriteVersion(), promise: null };
             return true;
         }
+        store.dispatch(clearAuth());
+        localStorage.removeItem('authToken');
         return false;
     }
 
     if (state.authentication.business?.id) {
-        await Promise.all([
-          loadSubscriptionIntoStore(token, state.authentication.business.id),
-          loadPermissionsIntoStore(token, state.authentication.business.id),
-        ]);
+        // Not awaited: the page loads with the session already in the store
+        // while subscription, permissions and unit refresh in the background.
+        refreshSessionContext(token, state.authentication.business.id);
     }
 
     return true;
+}
+
+/**
+ * Subscription, permissions and unit are re-read so role and plan changes
+ * apply without signing out. They are refreshed in the background at most
+ * once a minute, and on the next navigation after any save, instead of
+ * holding up every page change with three requests. The server still checks
+ * permissions and subscription on every request.
+ */
+const SESSION_REFRESH_INTERVAL_MS = 60000
+let sessionRefresh = { key: "", at: 0, writeVersion: 0, promise: null }
+
+function refreshSessionContext(token, businessId) {
+  const key = `${token}:${businessId}`
+  const now = Date.now()
+  const fresh =
+    sessionRefresh.key === key &&
+    now - sessionRefresh.at < SESSION_REFRESH_INTERVAL_MS &&
+    sessionRefresh.writeVersion === getWriteVersion()
+  if (fresh || (sessionRefresh.promise && sessionRefresh.key === key)) {
+    return sessionRefresh.promise ?? Promise.resolve()
+  }
+  const promise = Promise.all([
+    loadSubscriptionIntoStore(token, businessId),
+    loadPermissionsIntoStore(token, businessId),
+    loadUnitIntoStore(token, businessId),
+  ])
+    .catch(() => null)
+    .finally(() => {
+      if (sessionRefresh.promise === promise) sessionRefresh.promise = null
+    })
+  sessionRefresh = { key, at: now, writeVersion: getWriteVersion(), promise }
+  return promise
 }
 export   const getUser = async(token) => {
     try {
@@ -176,16 +232,36 @@ export   const getUser = async(token) => {
          error: [`Authenication Failed!!! ${response.status}`]}
      }
     } catch (error) {
-     console.log(error)
      return { success : false,
         error: ["Error getting data"]}
     
     }
  }
- export const addSalesRecord = async (token , data) => {
+/**
+ * Build the add_sales body. With meter photos it is multipart so the backend can
+ * store them and link them to the new sale; otherwise plain JSON as before.
+ */
+const toSaleBody = (data, photos = {}) => {
+  if (!photos?.closing && !photos?.opening) return data
+  const fd = new FormData()
+  Object.entries(data).forEach(([k, v]) => {
+    if (v === undefined || v === null) return
+    fd.append(k, typeof v === "boolean" ? (v ? "1" : "0") : String(v))
+  })
+  if (photos.closing) fd.append("closing_photo", photos.closing)
+  if (photos.opening) fd.append("opening_photo", photos.opening)
+  return fd
+}
+
+ /** photos: optional { closing: File, opening: File } meter photos to keep with the sale. */
+ export const addSalesRecord = async (token , data, photos) => {
 // 
 try {
-   const response = await  axios.post("api/business/location/add_sales" , data ,{ headers: {"Authorization" : `Bearer ${token}`} })
+   const body = toSaleBody(data, photos)
+   const headers = { "Authorization" : `Bearer ${token}` }
+   // The shared axios instance defaults to JSON, which would turn the photo Files into {}.
+   if (body instanceof FormData) headers["Content-Type"] = "multipart/form-data"
+   const response = await  axios.post("api/business/location/add_sales" , body ,{ headers })
    if(response.status === 200){
       return {
        success : true,
@@ -196,9 +272,9 @@ try {
        error: [`Authenication Failed!!! ${response.status}`]}
    }
   } catch (error) {
-   console.log(error)
    return { success : false,
-      error: error.response.data.errors || ["Error getting data"]}
+      error: error.response.data.errors || ["Error getting data"],
+      errorType: error.response?.data?.error_type ?? null}
   
   }
  }
@@ -216,9 +292,10 @@ try {
         error: [`Authenication Failed!!! ${response.status}`]}
     }
    } catch (error) {
-    console.log(error)
     return { success : false,
-       error: error.response.data.errors || ["Error getting data"]}
+       error: error.response?.data?.errors || ["Error getting data"],
+       status: error.response?.status ?? null,
+       retryAfter: Number(error.response?.headers?.["retry-after"]) || null}
    
    }
 }
@@ -238,7 +315,6 @@ export   const UserLogin = async(email ,password ) => {
          error: [`Authenication Failed!!! ${response.status}`]}
      }
     } catch (error) {
-     console.log(error)
      return { success : false,
         error: error.response.data.errors || ["Error getting data"]}
     
@@ -271,7 +347,6 @@ export const getLocationSalesBreakdown = async (token, businessId, locationId) =
     }
     return { success: false, error: ["Could not load location sales overview"] }
   } catch (error) {
-    console.log(error)
     return {
       success: false,
       error: error.response?.data?.errors || ["Could not load location sales overview"],
@@ -498,7 +573,6 @@ export   const getAllLocationOperationalCostSummery = async(token ,businessId ) 
         error: "User Have no Location"}
     }
    } catch (error) {
-    console.log(error)
     return { success : false,
        error: "User Have no Location"}
    
@@ -522,7 +596,6 @@ export   const getBusinessSettings = async(token ,businessId ) => {
         error: "User Have no Location"}
     }
    } catch (error) {
-    console.log(error)
     return { success : false,
        error: "User Have no Location"}
    
@@ -543,13 +616,15 @@ export   const getBusinessUsers = async(token ,businessId ) => {
         error: "User Have no Location"}
     }
    } catch (error) {
-    console.log(error)
     return { success : false,
        error: "User Have no Location"}
    
    }
 }
-export   const getBusinessLocations = async(token ,businessId  , param = '') => {
+export const getBusinessLocations = (token, businessId, param = '') =>
+  shareRead(`locations:${token}:${businessId}:${param}`, () => fetchBusinessLocations(token, businessId, param))
+
+const fetchBusinessLocations = async(token ,businessId  , param = '') => {
     try {
      const response = await  axios.post(`/api/get_business/locations/${param}` , {
          "business_id" : businessId
@@ -564,7 +639,6 @@ export   const getBusinessLocations = async(token ,businessId  , param = '') => 
          error: "User Have no Location"}
      }
     } catch (error) {
-     console.log(error)
      return { success : false,
         error: "User Have no Location"}
     
@@ -591,8 +665,8 @@ export   const getBusinessLocations = async(token ,businessId  , param = '') => 
            return { success : false,
             error: "User Have no Busines"}
         }
-       } catch (error) {
-        console.log(error)
+       } catch {
+        return { success: false, error: "Could not load sales." }
        }
  }
 
@@ -614,7 +688,6 @@ export const getMonthSalesData = async (_token, businessId, locationId, month, y
     }
     return { success: false, data: null }
   } catch (error) {
-    console.log(error)
     return { success: false, data: null, error: error.response?.data ?? error.message }
   }
 }
@@ -629,7 +702,6 @@ export const getAllBusinessDispensers = async (token) => {
     }
     return { success: false, data: [], error: "Could not load dispensers." };
   } catch (error) {
-    console.log(error);
     return {
       success: false,
       data: [],
@@ -649,6 +721,43 @@ export const getAllBusinessDispensers = async (token) => {
        return { success : false,
         error: "User Have no Busines"}
     }
+}
+
+export const getLocationTanks = async (token, business_id, locationID) => {
+  try {
+    const response = await axios.post(
+      "api/business/location/tanks",
+      { business_id, location_id: locationID },
+      { headers: { Authorization: `Bearer ${token}` } }
+    )
+    if (response.status === 200) {
+      return { success: true, data: response.data.data }
+    }
+    return { success: false, data: [], error: "Could not load tanks." }
+  } catch (error) {
+    return {
+      success: false,
+      data: [],
+      error: error.response?.data?.errors?.[0] ?? "Could not load tanks.",
+    }
+  }
+}
+
+export const addTank = async (token, payload) => {
+  try {
+    const response = await axios.post("api/business/add_tank", payload, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    if (response.status === 200) {
+      return { success: true, data: response.data.data }
+    }
+    return { success: false, error: "Could not add tank." }
+  } catch (error) {
+    return {
+      success: false,
+      error: error.response?.data?.errors?.[0] ?? "Could not add tank.",
+    }
+  }
 }
 
 export const getSalesReceipt = async (token , salesID , businessID , LocationID) => {
@@ -692,7 +801,6 @@ export const getBusinessSuppliers = async (token , business_id) => {
             error: "User Have no Busines"}
         }
        } catch (error) {
-        console.log(error)
         return { success : false,
             error: "Something happened "}
        }
@@ -718,12 +826,14 @@ export const getSalesByGroup = async (token , business_id , location_id ,groupPa
            error: "User Have no Busines"}
        }
       } catch (error) {
-       console.log(error)
        return { success : false,
            error: "Something happened "}
       }
 }
-export const getBusinessSupplies = async (token , business_id) => {
+export const getBusinessSupplies = (token, business_id) =>
+  shareRead(`supplies:${token}:${business_id}`, () => fetchBusinessSupplies(token, business_id))
+
+const fetchBusinessSupplies = async (token , business_id) => {
    try {
        const response = await  axios.post("api/business/supply/get_business_supplies" , 
        {
@@ -740,7 +850,6 @@ export const getBusinessSupplies = async (token , business_id) => {
            error: "User Have no Busines"}
        }
       } catch (error) {
-       console.log(error)
        return { success : false,
            error: "Something happened "}
       }
@@ -758,11 +867,24 @@ export const getSupplyDetails = async (token, business_id, supply_id) => {
     }
     return { success: false, error: "Could not load supply details." }
   } catch (error) {
-    console.log(error)
     return {
       success: false,
       error: error?.response?.data?.errors?.[0] ?? "Could not load supply details.",
     }
+  }
+}
+
+export const updatePendingSupply = async (token, payload) => {
+  try {
+    const res = await axios.post("api/business/supply/update_business_supply", payload, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    if (res.status === 200 && res.data?.code === 200) {
+      return { success: true, data: res.data.data, message: res.data.message }
+    }
+    return { success: false, error: res.data?.errors?.[0] ?? "Could not update supply." }
+  } catch (e) {
+    return { success: false, error: e?.response?.data?.errors?.[0] ?? "Could not update supply." }
   }
 }
 

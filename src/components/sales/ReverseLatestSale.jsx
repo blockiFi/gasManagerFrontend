@@ -46,7 +46,7 @@ export default function ReverseLatestSale({ sale }) {
           response.data?.message ?? "Latest sale reversed successfully"
         );
         setOpen(false);
-        navigate(location.pathname, { replace: true });
+        navigate(location.pathname + location.search, { replace: true });
         return;
       }
 

@@ -1,8 +1,10 @@
 /* eslint-disable react/prop-types */
 import { formatCurrency } from "@/lib/utils"
 import { Building2, ChevronRight } from "lucide-react"
+import useUnit from "@/hooks/useUnit"
 
 const SupplierListItem = ({ row, isSelected, onSelect }) => {
+  const { label } = useUnit()
   const { supplier, supplyCount, totalKg, totalSpend } = row
 
   return (
@@ -39,7 +41,7 @@ const SupplierListItem = ({ row, isSelected, onSelect }) => {
                 <span className="font-semibold tabular-nums text-slate-800">
                   {formatCurrency(totalKg)}
                 </span>{" "}
-                kg
+                {label}
               </span>
             </>
           ) : null}

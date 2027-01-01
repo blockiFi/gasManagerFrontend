@@ -1,14 +1,15 @@
 import AddDispenserForBusiness from "@/components/dispenser/AddDispenserForBusiness"
+import StatCard from "@/components/patterns/StatCard"
+import AddTankForBusiness from "@/components/dispenser/AddTankForBusiness"
 import Can from "@/components/Auth/Can"
-import Dispenser from "@/components/dispenser/Dispenser"
+import TankStation from "@/components/dispenser/TankStation"
 import LocationDispenser from "@/components/dispenser/LocationDispenser"
 import { isDispenserActive } from "@/components/dispenser/DispenserActiveButtons"
 import DispenserTable from "@/components/table/DispenserTable"
 import { Button } from "@/components/ui/button"
 import { getAllBusinessDispensers } from "@/lib/request"
 import { CAPABILITIES } from "@/lib/permissions"
-import { getDispenserFillPercent } from "@/lib/dispenserLevel"
-import { setActiveMenu } from "@/store/MenuSlice"
+import { getDispenserFillPercent, getTankInventoryFromDispenser, groupStationsByTank } from "@/lib/dispenserLevel"
 import {
   AlertTriangle,
   Building2,
@@ -20,35 +21,8 @@ import {
   MapPin,
 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { useDispatch, useSelector } from "react-redux"
-import { Link, useLoaderData, useLocation } from "react-router-dom"
-
-const StatCard = ({ label, value, hint, icon: Icon, accent = "indigo" }) => {
-  const accents = {
-    indigo: { bg: "bg-indigo-50", text: "text-indigo-600", ring: "ring-indigo-100" },
-    emerald: { bg: "bg-emerald-50", text: "text-emerald-600", ring: "ring-emerald-100" },
-    rose: { bg: "bg-rose-50", text: "text-rose-600", ring: "ring-rose-100" },
-    slate: { bg: "bg-slate-100", text: "text-slate-600", ring: "ring-slate-200" },
-  }
-  const tone = accents[accent] ?? accents.indigo
-
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-slate-500">{label}</p>
-          <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-slate-900">{value}</p>
-          {hint ? <p className="mt-1 text-xs text-slate-400">{hint}</p> : null}
-        </div>
-        <span
-          className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ring-1 ${tone.bg} ${tone.text} ${tone.ring}`}
-        >
-          <Icon className="h-5 w-5" aria-hidden />
-        </span>
-      </div>
-    </div>
-  )
-}
+import { useSelector } from "react-redux"
+import { Link, useLoaderData, } from "react-router-dom"
 
 function summarizeSite(location, dispensers) {
   const siteDispensers = dispensers.filter((d) => String(d.location_id) === String(location.id))
@@ -58,10 +32,12 @@ function summarizeSite(location, dispensers) {
   let levelSum = 0
   let lowCount = 0
 
+  const seenTanks = new Set()
+
   for (const d of activeDispensers) {
-    const cap = Number(d.capacity) || 0
-    const lvl = Number(d.current_level) || 0
-    if (cap > 0) {
+    const { tankId, capacity: cap, currentLevel: lvl } = getTankInventoryFromDispenser(d)
+    if (cap > 0 && !seenTanks.has(tankId)) {
+      seenTanks.add(tankId)
       capacitySum += cap
       levelSum += lvl
       if (getDispenserFillPercent(cap, lvl) < 30) lowCount += 1
@@ -85,19 +61,12 @@ const Dispensers = () => {
   const business = useSelector((state) => state.authentication.business)
   const token = useSelector((state) => state.authentication.token)
   const { dispensers: dispensersResult, locations: locationsResult } = useLoaderData()
-  const dispatch = useDispatch()
-  const location = useLocation()
-  const menu = useSelector((state) => state.menu.menu)
 
   const [dispenserList, setDispenserList] = useState([])
   const [selectedSite, setSelectedSite] = useState(null)
   const [viewMode, setViewMode] = useState("cards")
   const [loadingList, setLoadingList] = useState(false)
 
-  useEffect(() => {
-    const hit = menu.find((item) => item.route === location.pathname)
-    if (hit) dispatch(setActiveMenu(hit.name))
-  }, [location.pathname, menu, dispatch])
 
   useEffect(() => {
     if (dispensersResult?.success && Array.isArray(dispensersResult.data)) {
@@ -171,10 +140,12 @@ const Dispensers = () => {
     let levelSum = 0
     let lowCount = 0
 
+    const seenTanks = new Set()
+
     for (const d of dispenserList.filter(isDispenserActive)) {
-      const cap = Number(d.capacity) || 0
-      const lvl = Number(d.current_level) || 0
-      if (cap > 0) {
+      const { tankId, capacity: cap, currentLevel: lvl } = getTankInventoryFromDispenser(d)
+      if (cap > 0 && !seenTanks.has(tankId)) {
+        seenTanks.add(tankId)
         capacitySum += cap
         levelSum += lvl
         if (getDispenserFillPercent(cap, lvl) < 30) lowCount += 1
@@ -202,18 +173,15 @@ const Dispensers = () => {
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
       {/* Hero */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-indigo-50/40 p-6 shadow-sm">
+      <div className="flex flex-col">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex gap-4">
-            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-sm">
-              <Fuel className="h-6 w-6" aria-hidden />
-            </div>
             <div>
-              <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Dispensers</h1>
-              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-600">
+              <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">Tanks &amp; pumps</h1>
+              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
                 Monitor tank levels, capacity, and status across every site in your business.
               </p>
-              <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-400">
+              <p className="mt-2 text-xs text-muted-foreground">
                 {totals.total} dispenser{totals.total === 1 ? "" : "s"} · {totals.siteCount} location
                 {totals.siteCount === 1 ? "" : "s"}
                 {loadingList ? (
@@ -227,11 +195,18 @@ const Dispensers = () => {
           </div>
           {locationList.length > 0 ? (
             <Can capability={CAPABILITIES.DISPENSER_MANAGE}>
-              <AddDispenserForBusiness
-                business_id={business.id}
-                locations={locationList}
-                onSuccess={refreshDispensers}
-              />
+              <div className="flex flex-wrap gap-2">
+                <AddTankForBusiness
+                  business_id={business.id}
+                  locations={locationList}
+                  onSuccess={refreshDispensers}
+                />
+                <AddDispenserForBusiness
+                  business_id={business.id}
+                  locations={locationList}
+                  onSuccess={refreshDispensers}
+                />
+              </div>
             </Can>
           ) : null}
         </div>
@@ -354,12 +329,20 @@ const Dispensers = () => {
                       </div>
                     </div>
                     <Can capability={CAPABILITIES.DISPENSER_MANAGE}>
-                      <AddDispenserForBusiness
-                        business_id={business.id}
-                        locations={locationList}
-                        defaultLocationId={selectedSite.location.id}
-                        onSuccess={refreshDispensers}
-                      />
+                      <div className="flex flex-wrap gap-2">
+                        <AddTankForBusiness
+                          business_id={business.id}
+                          locations={locationList}
+                          defaultLocationId={selectedSite.location.id}
+                          onSuccess={refreshDispensers}
+                        />
+                        <AddDispenserForBusiness
+                          business_id={business.id}
+                          locations={locationList}
+                          defaultLocationId={selectedSite.location.id}
+                          onSuccess={refreshDispensers}
+                        />
+                      </div>
                     </Can>
                   </div>
 
@@ -417,9 +400,16 @@ const Dispensers = () => {
                       </p>
                     </div>
                   ) : viewMode === "cards" ? (
-                    <div className="grid gap-4 xl:grid-cols-2">
-                      {selectedSite.dispensers.map((dispenser) => (
-                        <Dispenser key={dispenser.id} dispenser={dispenser} />
+                    <div className="flex flex-col gap-6">
+                      {groupStationsByTank(
+                        selectedSite.dispensers.filter(isDispenserActive),
+                        []
+                      ).map(({ tank, dispensers: stationDispensers }) => (
+                        <TankStation
+                          key={tank.id}
+                          tank={tank}
+                          dispensers={stationDispensers}
+                        />
                       ))}
                     </div>
                   ) : (

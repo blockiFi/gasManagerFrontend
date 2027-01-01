@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button"
+import { NativeSelect } from "@/components/ui/native-select"
 import {
   Dialog,
   DialogContent,
@@ -11,10 +12,12 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import axios from "@/lib/axios"
+import { getLocationTanks } from "@/lib/request"
 import { Loader2, Package, Plus, RefreshCcw } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { useSelector } from "react-redux"
+import useUnit from "@/hooks/useUnit"
 
 const todayYmd = () => {
   const d = new Date()
@@ -23,10 +26,8 @@ const todayYmd = () => {
   return `${d.getFullYear()}-${m}-${day}`
 }
 
-const selectClass =
-  "flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 shadow-sm focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-
 const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null, onSuccess, triggerClassName }) => {
+  const { label } = useUnit()
   const token = useSelector((state) => state.authentication.token)
   const {
     register,
@@ -42,35 +43,43 @@ const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null
   })
   const isUnlimited = watch("unlimited")
   const [loading, setLoading] = useState(false)
+  const [tanksLoading, setTanksLoading] = useState(false)
   const [success, setSuccess] = useState()
   const [error, setError] = useState()
-  const [dispensers, setDispensers] = useState([])
+  const [tanks, setTanks] = useState([])
 
   const locList = locations?.data ?? []
   const supList = suppliers?.data ?? []
+
+  const loadTanksForLocation = async (locationId) => {
+    if (!locationId || !business_id) {
+      setTanks([])
+      setValue("tank_id", "")
+      return
+    }
+    setTanksLoading(true)
+    const res = await getLocationTanks(token, business_id, locationId)
+    setTanksLoading(false)
+    const list = res.success && Array.isArray(res.data) ? res.data : []
+    setTanks(list)
+    if (list[0]) {
+      setValue("tank_id", String(list[0].id))
+    } else {
+      setValue("tank_id", "")
+    }
+  }
 
   useEffect(() => {
     if (locList.length === 0) return
     const targetId = defaultLocationId ? String(defaultLocationId) : String(locList[0].id)
     const loc = locList.find((l) => String(l.id) === targetId) ?? locList[0]
     setValue("location_id", String(loc.id))
-    setDispensers(loc.dispensers ?? [])
-    if (loc.dispensers?.[0]) {
-      setValue("dispenser_id", String(loc.dispensers[0].id))
-    } else {
-      setValue("dispenser_id", "")
-    }
-  }, [locList, setValue, defaultLocationId])
+    loadTanksForLocation(String(loc.id))
+  }, [locList, setValue, defaultLocationId, business_id, token])
 
   const onLocationChange = (e) => {
     const id = e.target.value
-    const loc = locList.find((l) => String(l.id) === String(id))
-    setDispensers(loc?.dispensers ?? [])
-    if (loc?.dispensers?.[0]) {
-      setValue("dispenser_id", String(loc.dispensers[0].id))
-    } else {
-      setValue("dispenser_id", "")
-    }
+    loadTanksForLocation(id)
   }
 
   const refresh = () => {
@@ -102,9 +111,12 @@ const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null
       } else {
         setError("Could not add supply. Check your data and try again.")
       }
-    } catch {
+    } catch (err) {
       setLoading(false)
-      setError("Could not add supply. Check your data and try again.")
+      const msg =
+        err?.response?.data?.errors?.[0] ??
+        "Could not add supply. Check your data and try again."
+      setError(msg)
     }
   }
 
@@ -116,14 +128,14 @@ const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null
           Add supply
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+      <DialogContent variant="panel">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Package className="h-5 w-5 text-indigo-600" aria-hidden />
             Add supply
           </DialogTitle>
           <DialogDescription>
-            Link this purchase to a location, dispenser, and supplier.
+            Link this purchase to a location, tank, and supplier.
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-2">
@@ -143,9 +155,8 @@ const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null
             <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)}>
               <div className="space-y-2">
                 <Label htmlFor="supply-location">Location</Label>
-                <select
+                <NativeSelect
                   id="supply-location"
-                  className={selectClass}
                   {...locationField}
                   onChange={(e) => {
                     locationField.onChange(e)
@@ -157,7 +168,7 @@ const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null
                       {loc.name}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
                 {errors.location_id?.type === "required" && (
                   <p className="text-xs text-red-600" role="alert">
                     Location is required
@@ -165,29 +176,47 @@ const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null
                 )}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="supply-dispenser">Dispenser</Label>
-                <select id="supply-dispenser" className={selectClass} {...register("dispenser_id", { required: true })}>
-                  {(dispensers ?? []).map((d) => (
-                    <option value={d.id} key={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
-                {errors.dispenser_id?.type === "required" && (
+                <Label htmlFor="supply-tank">Tank</Label>
+                <NativeSelect
+                  id="supply-tank"
+                  disabled={tanksLoading || tanks.length === 0}
+                  {...register("tank_id", { required: true })}
+                >
+                  {tanks.length === 0 ? (
+                    <option value="">No tanks at this location</option>
+                  ) : (
+                    tanks.map((t) => (
+                      <option value={t.id} key={t.id}>
+                        {t.name}
+                      </option>
+                    ))
+                  )}
+                </NativeSelect>
+                {tanksLoading ? (
+                  <p className="flex items-center gap-1.5 text-xs text-slate-500">
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                    Loading tanks…
+                  </p>
+                ) : tanks.length === 0 ? (
+                  <p className="text-xs text-amber-700">
+                    Add a tank at this location before recording supply.
+                  </p>
+                ) : null}
+                {errors.tank_id?.type === "required" && (
                   <p className="text-xs text-red-600" role="alert">
-                    Dispenser is required
+                    Tank is required
                   </p>
                 )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="supply-supplier">Supplier</Label>
-                <select id="supply-supplier" className={selectClass} {...register("supplier_id", { required: true })}>
+                <NativeSelect id="supply-supplier" {...register("supplier_id", { required: true })}>
                   {supList.map((s) => (
                     <option value={s.id} key={s.id}>
                       {s.name}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
                 {errors.supplier_id?.type === "required" && (
                   <p className="text-xs text-red-600" role="alert">
                     Supplier is required
@@ -208,7 +237,7 @@ const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null
               {!isUnlimited ? (
                 <>
                   <div className="space-y-2">
-                    <Label htmlFor="supply-qty">Quantity (kg)</Label>
+                    <Label htmlFor="supply-qty">Quantity ({label})</Label>
                     <Input
                       id="supply-qty"
                       type="number"
@@ -240,7 +269,7 @@ const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null
                 </>
               ) : (
                 <div className="space-y-2">
-                  <Label htmlFor="supply-unit-cost">Cost price per kg (₦)</Label>
+                  <Label htmlFor="supply-unit-cost">Cost price per {label} (₦)</Label>
                   <Input
                     id="supply-unit-cost"
                     type="number"
@@ -251,7 +280,7 @@ const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null
                   />
                   {errors.unit_cost?.type === "required" && (
                     <p className="text-xs text-red-600" role="alert">
-                      Cost price per kg is required
+                      Cost price per {label} is required
                     </p>
                   )}
                   <p className="text-xs text-slate-500">
@@ -268,8 +297,12 @@ const AddSupply = ({ business_id, locations, suppliers, defaultLocationId = null
                   </p>
                 )}
               </div>
-              <DialogFooter>
-                <Button type="submit" className="bg-indigo-600 hover:bg-indigo-700" disabled={loading}>
+              <DialogFooter className="mt-auto gap-2">
+                <Button
+                  type="submit"
+                  className="bg-indigo-600 hover:bg-indigo-700"
+                  disabled={loading || tanksLoading || tanks.length === 0}
+                >
                   {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Save supply
                 </Button>

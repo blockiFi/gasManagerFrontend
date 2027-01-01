@@ -1,9 +1,9 @@
 import {
     Dialog,
-    DialogClose,
+    
     DialogContent,
     DialogDescription,
-    DialogFooter,
+    
     DialogHeader,
     DialogTitle,
     DialogTrigger,
@@ -60,11 +60,10 @@ const UploadReciept = ({salesID , businessID , locationID}) => {
                 "Authorization" : `Bearer ${token}`
               },
             });
-            console.log('Files uploaded successfully:', response.data);
             if(response.status == 200){
                 setSuccess("Sales Reciept Added  Successfully!!!");
                 toast.success("Sales Reciept Added  Successfully!!!")
-                navigate(location.pathname, { replace: true });
+                navigate(location.pathname + location.search, { replace: true });
                 setErrors([])
                
             }else{
@@ -91,9 +90,9 @@ const UploadReciept = ({salesID , businessID , locationID}) => {
       <DialogHeader>
         <DialogTitle>Upload Sales Reciept</DialogTitle>
         {errors && <DialogDescription>
-            {errors.map(error => {
-                return (<h1 className="text-red-500 text-xs">{error}</h1>)
-            })}
+            {errors.map((error, index) => (
+                <span key={index} className="block text-xs text-danger">{error}</span>
+            ))}
             </DialogDescription>}
       </DialogHeader>
       {success ? 

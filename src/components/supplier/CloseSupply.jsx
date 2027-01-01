@@ -12,8 +12,10 @@ import { useState } from "react"
 import { Loader2 } from "lucide-react"
 import axios from "@/lib/axios"
 import { useSelector } from "react-redux"
+import useUnit from "@/hooks/useUnit"
 
 const CloseSupply = ({ supply, onSuccess }) => {
+  const { label } = useUnit()
   const token = useSelector((state) => state.authentication.token)
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -70,7 +72,7 @@ const CloseSupply = ({ supply, onSuccess }) => {
           <DialogTitle>Close supply</DialogTitle>
           <DialogDescription>
             This marks the supply batch as finished. If there is unsold quantity
-            ({remaining} kg), it will be recorded as negative surplus (excess kg)
+            ({remaining} {label}), it will be recorded as negative surplus (excess {label})
             for reporting and deducted from the current dispenser level.
           </DialogDescription>
         </DialogHeader>

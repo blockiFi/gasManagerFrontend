@@ -1,11 +1,14 @@
 import { formatCurrency } from "@/lib/utils"
 import { Flame, TrendingUp, Scale, Wallet } from "lucide-react"
+import { useMemo } from "react"
+import useUnit from "@/hooks/useUnit"
 
-const TILES = [
+const buildTiles = (unitLabel) => [
   {
     id: "sales",
     label: "Sales",
     key: "totalSalesAmount",
+    projectedKey: "projected_totalSalesAmount",
     currency: true,
     icon: TrendingUp,
     iconBg: "bg-indigo-50",
@@ -13,8 +16,9 @@ const TILES = [
   },
   {
     id: "kg",
-    label: "Volume (kg)",
+    label: `Volume (${unitLabel})`,
     key: "totalSalesKg",
+    projectedKey: "projected_totalSalesKg",
     currency: false,
     icon: Scale,
     iconBg: "bg-slate-100",
@@ -24,6 +28,7 @@ const TILES = [
     id: "profit",
     label: "Profit",
     key: "profit",
+    projectedKey: "projected_profit",
     currency: true,
     icon: Wallet,
     iconBg: "bg-emerald-50",
@@ -31,8 +36,9 @@ const TILES = [
   },
   {
     id: "excess_profit",
-    label: "Profit from excess kg",
+    label: `Profit from excess ${unitLabel}`,
     key: "ExcessKgProfit",
+    projectedKey: "projected_ExcessKgProfit",
     currency: true,
     icon: Flame,
     iconBg: "bg-amber-50",
@@ -57,25 +63,37 @@ function formatValue(tile, value) {
   return formatCurrency(value)
 }
 
+function capitalizeTf(tf) {
+  if (!tf) return ""
+  return tf.charAt(0).toUpperCase() + tf.slice(1).toLowerCase()
+}
+
 /**
- * @param {Array} data - chart rows (last row may include projection fields)
- * @param {string|null} activeMetric - which pill metric is shown on the chart (for ring highlight)
+ * @param {Array} data - chart rows (may include synthetic next-period row)
+ * @param {string|null} activeMetric - which pill metric is shown on the chart
+ * @param {string} [timeframe]
  */
-export default function AnalyticsKpiStrip({ data, activeMetric }) {
+export default function AnalyticsKpiStrip({ data, activeMetric, timeframe = "weekly" }) {
+  const { label } = useUnit()
+  const tiles = useMemo(() => buildTiles(label), [label])
   const rows = Array.isArray(data) ? data : []
   if (rows.length < 1) {
     return null
   }
 
-  const last = rows[rows.length - 1]
-  const prev = rows.length >= 2 ? rows[rows.length - 2] : null
+  const realRows = rows.filter((r) => !r?.isProjectionRow)
+  const nextPeriodRow = rows.find((r) => r?.isProjectionRow === true) ?? null
+
+  const last = realRows[realRows.length - 1]
+  const prev = realRows.length >= 2 ? realRows[realRows.length - 2] : null
 
   return (
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-      {TILES.map((tile) => {
+      {tiles.map((tile) => {
         const latest = num(last, tile.key)
         const previous = prev ? num(prev, tile.key) : null
         const d = deltaPct(latest, previous)
+        const nextProj = nextPeriodRow ? num(nextPeriodRow, tile.projectedKey) : null
         const Icon = tile.icon
         const isActive = activeMetric === tile.id
 
@@ -105,6 +123,11 @@ export default function AnalyticsKpiStrip({ data, activeMetric }) {
             ) : (
               <p className="mt-1 text-xs text-slate-400">Not enough history for trend</p>
             )}
+            {nextProj != null ? (
+              <p className="mt-1 text-xs text-indigo-600">
+                Next {capitalizeTf(timeframe)}: {formatValue(tile, nextProj)}
+              </p>
+            ) : null}
           </div>
         )
       })}

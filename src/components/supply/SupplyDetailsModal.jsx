@@ -10,8 +10,13 @@ import {
 import { getSupplyDetails } from "@/lib/request"
 import { cn, formatCurrency } from "@/lib/utils"
 import { format } from "date-fns"
-import { Loader2, Package, Truck, User } from "lucide-react"
+import { Check, Loader2, Package, Truck, User } from "lucide-react"
 import { useSelector } from "react-redux"
+import useUnit from "@/hooks/useUnit"
+import Can from "@/components/Auth/Can"
+import ConfirmSupply from "@/components/supplier/ConfirmSupply"
+import EditSupply from "@/components/supply/EditSupply"
+import { CAPABILITIES } from "@/lib/permissions"
 
 const Stat = ({ label, value, tone = "default" }) => {
   const toneClass =
@@ -31,13 +36,101 @@ const Stat = ({ label, value, tone = "default" }) => {
   )
 }
 
+/**
+ * Where this batch is in its life: ordered, delivered, selling, closed.
+ * Derived only from fields the supply already carries.
+ */
+function SupplyTimeline({ header, soldLabel }) {
+  const steps = [
+    {
+      key: "ordered",
+      label: "Ordered",
+      detail: header.purchasedAt ? format(header.purchasedAt, "d MMM yyyy") : "Date not recorded",
+      done: true,
+    },
+    {
+      key: "delivered",
+      label: "Delivered",
+      detail: header.supplied
+        ? `${header.deliveredAt ? format(header.deliveredAt, "d MMM yyyy") : "Confirmed"}${
+            header.receiverName && header.receiverName !== "—" ? `, received by ${header.receiverName}` : ""
+          }`
+        : "Awaiting confirmation",
+      done: header.supplied,
+    },
+    {
+      key: "selling",
+      label: "Selling",
+      detail: header.supplied ? soldLabel : "Starts after delivery",
+      done: header.supplied,
+    },
+    {
+      key: "closed",
+      label: "Closed",
+      detail: header.sold ? "Batch fully accounted for" : "Still open",
+      done: header.sold,
+    },
+  ]
+  const currentIndex = steps.findIndex((step) => !step.done)
+
+  return (
+    <ol className="grid gap-3 sm:grid-cols-4" aria-label="Supply progress">
+      {steps.map((step, index) => {
+        const current = index === currentIndex
+        return (
+          <li
+            key={step.key}
+            aria-current={current ? "step" : undefined}
+            className={cn(
+              "relative rounded-lg border px-4 py-3",
+              step.done
+                ? "border-success/30 bg-success-soft"
+                : current
+                  ? "border-warning/40 bg-warning-soft"
+                  : "border-border bg-surface-muted/50"
+            )}
+          >
+            <div className="flex items-center gap-2">
+              <span
+                className={cn(
+                  "grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-semibold",
+                  step.done
+                    ? "bg-success text-white"
+                    : current
+                      ? "bg-warning-solid text-foreground"
+                      : "bg-border-strong text-muted-foreground"
+                )}
+                aria-hidden
+              >
+                {step.done ? <Check className="h-3 w-3" strokeWidth={3} /> : index + 1}
+              </span>
+              <p className="text-sm font-semibold text-foreground">{step.label}</p>
+              <span className="sr-only">{step.done ? "done" : current ? "next" : "not started"}</span>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">{step.detail}</p>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
 function safeDate(raw) {
   const d = raw ? new Date(raw) : null
   if (!d || Number.isNaN(d.getTime())) return null
   return d
 }
 
-export default function SupplyDetailsModal({ open, onOpenChange, supply, businessId }) {
+export default function SupplyDetailsModal({
+  open,
+  onOpenChange,
+  supply,
+  businessId,
+  locations,
+  suppliers,
+  onSupplyUpdated,
+}) {
+  const { label } = useUnit()
   const token = useSelector((state) => state.authentication.token)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
@@ -95,7 +188,7 @@ export default function SupplyDetailsModal({ open, onOpenChange, supply, busines
   const quantityDisplay = useMemo(() => {
     if (header?.unlimited && !header?.sold) {
       const soldKg = totals?.total_kg_sold ?? 0
-      return soldKg > 0 ? `Running (${formatCurrency(soldKg)} kg sold)` : "Running"
+      return soldKg > 0 ? `Running (${formatCurrency(soldKg)} ${label} sold)` : "Running"
     }
     return formatCurrency(totals?.quantity ?? supply?.quantity ?? 0)
   }, [header, totals, supply])
@@ -112,7 +205,7 @@ export default function SupplyDetailsModal({ open, onOpenChange, supply, busines
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-5xl">
+      <DialogContent variant="panel" size="xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Package className="h-5 w-5 text-slate-700" aria-hidden />
@@ -134,6 +227,46 @@ export default function SupplyDetailsModal({ open, onOpenChange, supply, busines
           </div>
         ) : (
           <div className="grid gap-6">
+            {header ? (
+              <SupplyTimeline
+                header={header}
+                soldLabel={
+                  header.unlimited && !header.sold
+                    ? `${formatCurrency(totals?.total_kg_sold ?? 0)} ${label} sold so far`
+                    : `${formatCurrency(totals?.total_kg_sold ?? 0)} ${label} sold, ${quantityLeftDisplay} left`
+                }
+              />
+            ) : null}
+
+            {!header?.supplied && !header?.unlimited ? (
+              <div className="flex flex-wrap items-center justify-end gap-2 rounded-2xl border border-amber-200 bg-amber-50/60 px-5 py-4">
+                <p className="mr-auto text-sm text-amber-900">
+                  This supply is pending delivery. Edit the order or confirm when gas arrives.
+                </p>
+                <Can capability={CAPABILITIES.SUPPLY_ADD}>
+                  <EditSupply
+                    supply={details?.supply ?? supply}
+                    business_id={businessId}
+                    locations={locations}
+                    suppliers={suppliers}
+                    onSuccess={() => {
+                      onSupplyUpdated?.()
+                      onOpenChange(false)
+                    }}
+                  />
+                </Can>
+                <Can capability={CAPABILITIES.SUPPLY_MANAGE}>
+                  <ConfirmSupply
+                    supply={details?.supply ?? supply}
+                    onSuccess={() => {
+                      onSupplyUpdated?.()
+                      onOpenChange(false)
+                    }}
+                  />
+                </Can>
+              </div>
+            ) : null}
+
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
@@ -187,15 +320,15 @@ export default function SupplyDetailsModal({ open, onOpenChange, supply, busines
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Stat label="Quantity (kg)" value={quantityDisplay} />
-              <Stat label="Quantity left (kg)" value={quantityLeftDisplay} tone={!header?.unlimited && (totals?.quantity_left ?? 0) > 0 ? "warn" : "good"} />
-              <Stat label="Total kg sold" value={formatCurrency(totals?.total_kg_sold ?? 0)} />
+              <Stat label={`Quantity (${label})`} value={quantityDisplay} />
+              <Stat label={`Quantity left (${label})`} value={quantityLeftDisplay} tone={!header?.unlimited && (totals?.quantity_left ?? 0) > 0 ? "warn" : "good"} />
+              <Stat label={`Total ${label} sold`} value={formatCurrency(totals?.total_kg_sold ?? 0)} />
               <Stat label="Total sales amount" value={`₦${formatCurrency(totals?.total_sales_amount ?? 0)}`} tone="good" />
               {header?.unlimited && !header?.sold ? (
-                <Stat label="Cost per kg" value={`₦${formatCurrency(Number(header?.unitCost ?? 0))}`} />
+                <Stat label={`Cost per ${label}`} value={`₦${formatCurrency(Number(header?.unitCost ?? 0))}`} />
               ) : null}
               <Stat label="Sales profit" value={`₦${formatCurrency(totals?.sales_profit ?? 0)}`} tone={(totals?.sales_profit ?? 0) >= 0 ? "good" : "bad"} />
-              <Stat label="Excess (kg)" value={formatCurrency(totals?.excess_kg ?? supply?.excess_kg ?? 0)} tone={(totals?.excess_kg ?? 0) < 0 ? "bad" : "default"} />
+              <Stat label={`Excess (${label})`} value={formatCurrency(totals?.excess_kg ?? supply?.excess_kg ?? 0)} tone={(totals?.excess_kg ?? 0) < 0 ? "bad" : "default"} />
               <Stat label="Excess profit" value={`₦${formatCurrency(totals?.excess_profit ?? 0)}`} />
               <Stat label="Total profit" value={`₦${formatCurrency(totals?.total_profit ?? 0)}`} tone="good" />
             </div>
@@ -213,7 +346,7 @@ export default function SupplyDetailsModal({ open, onOpenChange, supply, busines
                     <tr className="border-b border-slate-100 text-xs font-semibold uppercase tracking-wide text-slate-500">
                       <th className="px-5 py-3">Date</th>
                       <th className="px-5 py-3">Dispenser</th>
-                      <th className="px-5 py-3">Kg</th>
+                      <th className="px-5 py-3">{label}</th>
                       <th className="px-5 py-3">Amount</th>
                       <th className="px-5 py-3">Avg price</th>
                       <th className="px-5 py-3">Profit</th>
@@ -258,6 +391,7 @@ export default function SupplyDetailsModal({ open, onOpenChange, supply, busines
                 </table>
               </div>
             </div>
+
           </div>
         )}
       </DialogContent>

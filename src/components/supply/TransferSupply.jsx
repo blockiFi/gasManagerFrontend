@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button"
+import { NativeSelect } from "@/components/ui/native-select"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -15,9 +16,11 @@ import { useCallback, useEffect, useState } from "react"
 import { Loader2 } from "lucide-react"
 import { useSelector } from "react-redux"
 import { getLocationDispensers, transferSupply } from "@/lib/request"
+import useUnit from "@/hooks/useUnit"
 
 /* eslint-disable react/prop-types */
 const TransferSupply = ({ supply, onSuccess }) => {
+  const { label } = useUnit()
   const token = useSelector((state) => state.authentication.token)
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -71,7 +74,7 @@ const TransferSupply = ({ supply, onSuccess }) => {
   const handleTransfer = async () => {
     const qty = Math.round(Number(quantity))
     if (!Number.isFinite(qty) || qty < 1) {
-      setError("Enter a valid quantity (at least 1 kg).")
+      setError(`Enter a valid quantity (at least 1 ${label}).`)
       return
     }
     if (qty > maxAvailable) {
@@ -113,11 +116,11 @@ const TransferSupply = ({ supply, onSuccess }) => {
           Transfer
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[480px]">
+      <DialogContent variant="panel">
         <DialogHeader>
           <DialogTitle>Transfer gas to another tank</DialogTitle>
           <DialogDescription>
-            Move up to {maxAvailable} kg from this supply to another dispenser at the same location. Cost is
+            Move up to {maxAvailable} {label} from this supply to another dispenser at the same location. Cost is
             pro-rated; the source supply closes if you transfer all remaining stock.
           </DialogDescription>
         </DialogHeader>
@@ -141,9 +144,8 @@ const TransferSupply = ({ supply, onSuccess }) => {
                 ) : (
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor="transfer-dest">Destination dispenser</Label>
-                    <select
+                    <NativeSelect
                       id="transfer-dest"
-                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
                       value={destinationId}
                       onChange={(e) => setDestinationId(e.target.value)}
                     >
@@ -152,11 +154,11 @@ const TransferSupply = ({ supply, onSuccess }) => {
                           {d.name ?? `Dispenser #${d.id}`}
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </div>
                 )}
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="transfer-qty">Quantity (kg)</Label>
+                  <Label htmlFor="transfer-qty">Quantity ({label})</Label>
                   <Input
                     id="transfer-qty"
                     type="number"
@@ -185,7 +187,7 @@ const TransferSupply = ({ supply, onSuccess }) => {
                     {error}
                   </p>
                 )}
-                <DialogFooter className="gap-2 sm:gap-0">
+                <DialogFooter className="mt-auto gap-2">
                   <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={submitting}>
                     Cancel
                   </Button>

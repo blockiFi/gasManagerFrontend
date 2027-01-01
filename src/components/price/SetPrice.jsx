@@ -82,7 +82,7 @@ const SetPrice = ({ location, onSuccess, triggerClassName }) => {
           Set price
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-md">
+      <DialogContent variant="panel">
         <DialogHeader>
           <DialogTitle>Set selling price</DialogTitle>
           <DialogDescription>
@@ -136,7 +136,7 @@ const SetPrice = ({ location, onSuccess, triggerClassName }) => {
               ) : null}
             </div>
 
-            <DialogFooter className="gap-2 sm:gap-0">
+            <DialogFooter className="mt-auto gap-2">
               <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
                 Cancel
               </Button>

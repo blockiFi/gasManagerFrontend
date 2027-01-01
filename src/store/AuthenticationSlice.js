@@ -7,6 +7,7 @@ const initialState = {
   business : {}, 
   subscription : null,
   permissions : null,
+  unit : 'kg',
   authenticated : false
 };
 
@@ -30,12 +31,16 @@ const AuthenicationSlice = createSlice({
     },
     setPermissions: (state, action) => {
         state.permissions = action.payload;
-    }
+    },
+    setUnit: (state, action) => {
+        state.unit = action.payload;
+    },
+    clearAuth: () => initialState,
   },
 });
 
 // Export actions
-export const { setUser, setToken , setUserBusiness, setSubscription, setPermissions } = AuthenicationSlice.actions;
+export const { setUser, setToken , setUserBusiness, setSubscription, setPermissions, setUnit, clearAuth } = AuthenicationSlice.actions;
 
 // Export the reducer to use in the store
 export default AuthenicationSlice.reducer;
