@@ -23,7 +23,8 @@ import {
 import { useSelector } from "react-redux";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import { addSalesRecord, analyseImage } from "@/lib/request";
+import { addSalesRecord } from "@/lib/request";
+import { READ_BATCH_SIZE, readMeterPhoto } from "@/lib/meterReads";
 import { dispenserRequiresOpeningReadings } from "@/lib/dispenserLevel";
 import PriceOverrideDialog, { isPriceThresholdError } from "./PriceOverrideDialog";
 import useUnit from "@/hooks/useUnit";
@@ -113,6 +114,7 @@ export default function BulkAddSales({ dispensers = {} }) {
   const [rows, setRows] = useState([newRow()]);
   const [bulkFirstDate, setBulkFirstDate] = useState(() => new Date());
   const [bulkMultiLoading, setBulkMultiLoading] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState({ done: 0, total: 0, waitingSeconds: 0 });
   const [ocrRowKey, setOcrRowKey] = useState(null);
   const [ocrKind, setOcrKind] = useState(null);
   const [running, setRunning] = useState(false);
@@ -139,6 +141,27 @@ export default function BulkAddSales({ dispensers = {} }) {
       rowsRef.current?.forEach(revokeRowPreviewUrls);
     };
   }, []);
+
+  // Stops sending photos once the person leaves this screen.
+  const readAbortRef = useRef(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    readAbortRef.current = controller;
+    return () => controller.abort();
+  }, []);
+
+  /** Read one photo on its own, saying so if it has to wait for the next batch. */
+  const readOne = (file) => {
+    let told = false;
+    return readMeterPhoto(token, file, {
+      signal: readAbortRef.current?.signal,
+      onWait: (s) => {
+        if (told || s <= 0) return;
+        told = true;
+        toast.info(`${READ_BATCH_SIZE} photos were just read. This one starts in ${s}s.`);
+      },
+    });
+  };
 
   useEffect(() => {
     if (!list.length) return;
@@ -247,6 +270,7 @@ export default function BulkAddSales({ dispensers = {} }) {
     e.target.value = "";
     if (files.length === 0) return;
 
+    setBulkProgress({ done: 0, total: files.length, waitingSeconds: 0 });
     setBulkMultiLoading(true);
     try {
       const prevRows = rowsRef.current;
@@ -279,15 +303,20 @@ export default function BulkAddSales({ dispensers = {} }) {
       }
 
       for (let i = 0; i < files.length; i++) {
-        const fd = new FormData();
-        fd.append("image", files[i]);
-        const res = await analyseImage(token, fd);
-        if (res.success && Array.isArray(res.data?.data)) {
-          const [kg, amt] = res.data.data;
+        const { values, cancelled } = await readMeterPhoto(token, files[i], {
+          signal: readAbortRef.current?.signal,
+          onWait: (s) => setBulkProgress((prev) => ({ ...prev, waitingSeconds: s })),
+        });
+        if (cancelled) {
+          built.forEach(revokeRowPreviewUrls);
+          return;
+        }
+        if (values) {
+          const [kg, amt] = values;
           built[i] = {
             ...built[i],
-            closing_kg: Number(kg) || 0,
-            closing_sales: Number(amt) || 0,
+            closing_kg: kg,
+            closing_sales: amt,
             closingOcrFailed: false,
           };
         } else {
@@ -299,6 +328,7 @@ export default function BulkAddSales({ dispensers = {} }) {
             `Image ${i + 1}: OCR failed — use Read again or enter values manually.`
           );
         }
+        setBulkProgress((prev) => ({ ...prev, done: i + 1 }));
       }
 
       // Meter readings only go up, so put the photos in ascending order of
@@ -347,16 +377,15 @@ export default function BulkAddSales({ dispensers = {} }) {
     });
     setOcrRowKey(key);
     setOcrKind("closing");
-    const fd = new FormData();
-    fd.append("image", file);
-    const res = await analyseImage(token, fd);
+    const res = await readOne(file);
+    if (res.cancelled) return;
     setOcrRowKey(null);
     setOcrKind(null);
-    if (res.success && Array.isArray(res.data?.data)) {
-      const [kg, amt] = res.data.data;
+    if (res.values) {
+      const [kg, amt] = res.values;
       updateRow(key, {
-        closing_kg: Number(kg) || 0,
-        closing_sales: Number(amt) || 0,
+        closing_kg: kg,
+        closing_sales: amt,
         closingOcrFailed: false,
       });
       toast.success("Closing image processed.");
@@ -378,16 +407,15 @@ export default function BulkAddSales({ dispensers = {} }) {
     }
     setOcrRowKey(key);
     setOcrKind("closing");
-    const fd = new FormData();
-    fd.append("image", row.closingSourceFile);
-    const res = await analyseImage(token, fd);
+    const res = await readOne(row.closingSourceFile);
+    if (res.cancelled) return;
     setOcrRowKey(null);
     setOcrKind(null);
-    if (res.success && Array.isArray(res.data?.data)) {
-      const [kg, amt] = res.data.data;
+    if (res.values) {
+      const [kg, amt] = res.values;
       updateRow(key, {
-        closing_kg: Number(kg) || 0,
-        closing_sales: Number(amt) || 0,
+        closing_kg: kg,
+        closing_sales: amt,
         closingOcrFailed: false,
       });
       toast.success("Closing image re-analyzed.");
@@ -405,16 +433,15 @@ export default function BulkAddSales({ dispensers = {} }) {
     updateRow(key, { opening_preview_url: previewUrl });
     setOcrRowKey(key);
     setOcrKind("opening");
-    const fd = new FormData();
-    fd.append("image", file);
-    const res = await analyseImage(token, fd);
+    const res = await readOne(file);
+    if (res.cancelled) return;
     setOcrRowKey(null);
     setOcrKind(null);
-    if (res.success && Array.isArray(res.data?.data)) {
-      const [kg, amt] = res.data.data;
+    if (res.values) {
+      const [kg, amt] = res.values;
       updateRow(key, {
-        opening_kg: Number(kg) || 0,
-        opening_sales: Number(amt) || 0,
+        opening_kg: kg,
+        opening_sales: amt,
       });
       toast.success("Opening image processed.");
     } else {
@@ -582,6 +609,7 @@ export default function BulkAddSales({ dispensers = {} }) {
         <Label className="text-sm font-medium text-slate-700">Dispenser</Label>
         <NativeSelect
           value={selectedDispenserId}
+          disabled={bulkMultiLoading}
           onChange={(e) => {
             rowsRef.current?.forEach(revokeRowPreviewUrls);
             setSelectedDispenserId(e.target.value);
@@ -630,9 +658,14 @@ export default function BulkAddSales({ dispensers = {} }) {
           />
         </div>
         {bulkMultiLoading ? (
-          <div className="flex items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-900">
+          <div
+            role="status"
+            className="flex items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-900"
+          >
             <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden />
-            Reading images and filling rows…
+            {bulkProgress.waitingSeconds > 0
+              ? `${bulkProgress.done} of ${bulkProgress.total} read. Photos are read ${READ_BATCH_SIZE} at a time, next ones start in ${bulkProgress.waitingSeconds}s. Keep this page open.`
+              : `Reading photo ${Math.min(bulkProgress.done + 1, bulkProgress.total)} of ${bulkProgress.total}…`}
           </div>
         ) : null}
       </div>

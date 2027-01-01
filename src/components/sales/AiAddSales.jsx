@@ -6,7 +6,8 @@ import { NativeSelect } from "@/components/ui/native-select"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { addSalesRecord, analyseImage } from "@/lib/request"
+import { addSalesRecord } from "@/lib/request"
+import { READ_BATCH_SIZE, readMeterPhoto } from "@/lib/meterReads"
 import { DatePickerField } from "@/components/ui/date-picker-field"
 import { cn } from "@/lib/utils"
 import { Fuel, ImageUp, Loader2, RefreshCw, Sparkles, Trash2 } from "lucide-react"
@@ -18,15 +19,13 @@ import useUnit from "@/hooks/useUnit"
 import { dispenserRequiresOpeningReadings } from "@/lib/dispenserLevel"
 import PriceOverrideDialog, { isPriceThresholdError } from "./PriceOverrideDialog"
 
-/** Most photos accepted in one pick. The read endpoint allows 10 per minute, so big batches wait. */
+/** Most photos accepted in one pick. They are read in batches of ten, a minute apart. */
 const MAX_IMAGES = 20
 
 const rowKey = () =>
   typeof crypto !== "undefined" && crypto.randomUUID
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 function toYmd(d) {
   const x = d instanceof Date ? d : new Date(d)
@@ -109,6 +108,14 @@ const AiAddSales = ({ dispensers = {} }) => {
 
   useEffect(() => () => rowsRef.current.forEach(revokeRow), [])
 
+  // Stops sending photos once the person leaves this screen.
+  const readAbortRef = useRef(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    readAbortRef.current = controller
+    return () => controller.abort()
+  }, [])
+
   const dispenserById = useMemo(() => {
     const m = new Map()
     list.forEach((d) => m.set(String(d.id), d))
@@ -138,30 +145,13 @@ const AiAddSales = ({ dispensers = {} }) => {
     )
   }, [])
 
-  /**
-   * Read one meter photo. Waits and retries when the read limit (10 per minute) is hit.
-   * @returns {Promise<[number, number] | null>}
-   */
+  /** Read one meter photo, keeping to ten a minute. */
   const readImage = useCallback(
-    async (file, onWait) => {
-      for (let attempt = 0; attempt < 4; attempt++) {
-        const fd = new FormData()
-        fd.append("image", file)
-        const res = await analyseImage(token, fd)
-        if (res.success && Array.isArray(res.data?.data)) {
-          const [kg, amt] = res.data.data
-          return [Number(kg) || 0, Number(amt) || 0]
-        }
-        if (res.status !== 429) return null
-        const wait = Math.min(Math.max(res.retryAfter || 30, 5), 65)
-        for (let s = wait; s > 0; s--) {
-          onWait?.(s)
-          await sleep(1000)
-        }
-        onWait?.(0)
-      }
-      return null
-    },
+    (file) =>
+      readMeterPhoto(token, file, {
+        signal: readAbortRef.current?.signal,
+        onWait: (s) => setReading((prev) => (prev ? { ...prev, waitingSeconds: s } : prev)),
+      }),
     [token]
   )
 
@@ -172,9 +162,8 @@ const AiAddSales = ({ dispensers = {} }) => {
       for (let i = 0; i < toRead.length; i++) {
         const row = toRead[i]
         updateRow(row.key, { status: "reading", error: null })
-        const values = await readImage(row.file, (s) =>
-          setReading((prev) => (prev ? { ...prev, waitingSeconds: s } : prev))
-        )
+        const { values, cancelled } = await readImage(row.file)
+        if (cancelled) return
         if (values) {
           updateRow(row.key, {
             closing_kg: values[0],
@@ -224,9 +213,8 @@ const AiAddSales = ({ dispensers = {} }) => {
     if (row?.openingPreviewUrl) URL.revokeObjectURL(row.openingPreviewUrl)
     updateRow(key, { openingPreviewUrl: previewUrl })
     setReading({ done: 0, total: 1, waitingSeconds: 0 })
-    const values = await readImage(file, (s) =>
-      setReading((prev) => (prev ? { ...prev, waitingSeconds: s } : prev))
-    )
+    const { values, cancelled } = await readImage(file)
+    if (cancelled) return
     setReading(null)
     if (values) {
       updateRow(key, { opening_kg: values[0], opening_sales: values[1] })
@@ -376,7 +364,7 @@ const AiAddSales = ({ dispensers = {} }) => {
           <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
           <span>
             {reading.waitingSeconds > 0
-              ? `Read limit reached. Continuing in ${reading.waitingSeconds}s…`
+              ? `${reading.done} of ${reading.total} read. Photos are read ${READ_BATCH_SIZE} at a time, next ones start in ${reading.waitingSeconds}s…`
               : reading.total > 1
                 ? `Reading photo ${Math.min(reading.done + 1, reading.total)} of ${reading.total}…`
                 : "Analyzing image…"}
